@@ -5586,6 +5586,162 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'indented code': {
+            input: '    const a = 1;',
+            output: {
+                type: 'codeBlock',
+                source: '    const a = 1;',
+                content: 'const a = 1;',
+            },
+        },
+        'indented code with blank lines between and after': {
+            input: '    a\n\n      b\n\n\nc',
+            output: {
+                type: 'fragment',
+                source: '    a\n\n      b\n\n\nc',
+                children: [
+                    {
+                        type: 'codeBlock',
+                        source: '    a\n\n      b',
+                        content: 'a\n\n  b',
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'indented code indented with a tab': {
+            input: '\ta',
+            output: {
+                type: 'codeBlock',
+                source: '\ta',
+                content: 'a',
+            },
+        },
+        'indented code after a paragraph and a blank line': {
+            input: 'a\n\n    b',
+            output: {
+                type: 'fragment',
+                source: 'a\n\n    b',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a',
+                                content: 'a',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'codeBlock',
+                        source: '    b',
+                        content: 'b',
+                    },
+                ],
+            },
+        },
+        'indented line continuing a paragraph': {
+            input: 'a\n    b',
+            output: {
+                type: 'text',
+                source: 'a\n    b',
+                content: 'a\nb',
+            },
+        },
+        'indented line continuing the paragraph of a quote': {
+            input: '>a\n    b',
+            output: {
+                type: 'quote',
+                source: '>a\n    b',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a\n    b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n    b',
+                                content: 'a\nb',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'indented code in a list item': {
+            input: '- a\n\n      b',
+            output: {
+                type: 'unorderedList',
+                source: '- a\n\n      b',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '- a\n\n      b',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'a',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a',
+                                        content: 'a',
+                                    },
+                                ],
+                            },
+                            {
+                                type: 'codeBlock',
+                                source: '    b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'indented code in a quote': {
+            input: '>     a\nb',
+            output: {
+                type: 'fragment',
+                source: '>     a\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>     a',
+                        children: [
+                            {
+                                type: 'codeBlock',
+                                source: '    a',
+                                content: 'a',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
         'lazy line that would underline the paragraph of a quote': {
             input: '>a\n--',
             output: {
@@ -5824,6 +5980,22 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'unclosed fence before a final line ending': {
+            input: '```\na\n',
+            output: {
+                type: 'codeBlock',
+                source: '```\na',
+                content: 'a',
+            },
+        },
+        'unclosed fence before blank lines': {
+            input: '```\n\n',
+            output: {
+                type: 'codeBlock',
+                source: '```\n',
+                content: '',
+            },
+        },
         'heading in a nested quote before text': {
             input: '>>a\n>>--\nb',
             output: {
@@ -5981,8 +6153,8 @@ describe('A Markdown parser function', () => {
                         source: '-     Far',
                         children: [
                             {
-                                type: 'text',
-                                source: 'Far',
+                                type: 'codeBlock',
+                                source: '    Far',
                                 content: 'Far',
                             },
                         ],

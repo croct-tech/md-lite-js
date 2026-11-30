@@ -1764,7 +1764,10 @@ class BlockParser {
                 return this.parseList(block.marker, interrupting);
 
             default:
-                return null;
+                // Text indented as code is code, unless it continues a paragraph
+                return interrupting || !BlockParser.isIndented(this.current, BlockParser.TAB_SIZE)
+                    ? null
+                    : this.parseIndentedCode();
         }
     }
 
@@ -1849,6 +1852,41 @@ class BlockParser {
                     .map(line => BlockParser.dedent(line, fence.indent)),
             ),
             ...(language !== '' ? {language: language} : {}),
+            source: this.getSourceSince(start),
+        };
+    }
+
+    /**
+     * Parses the code that the lines indented as code from the current one hold.
+     *
+     * Blank lines between them are part of the code, while those after them are not.
+     */
+    private parseIndentedCode(): MarkdownNode<'codeBlock'> {
+        const start = this.index;
+
+        let end = start;
+
+        for (let index = start; index < this.lines.length; index++) {
+            const line = this.lines[index];
+
+            if (!BlockParser.isBlankLine(line)) {
+                if (!BlockParser.isIndented(line, BlockParser.TAB_SIZE)) {
+                    break;
+                }
+
+                end = index + 1;
+            }
+        }
+
+        this.seek(end);
+
+        return {
+            type: 'codeBlock',
+            content: BlockParser.join(
+                this.lines
+                    .slice(start, end)
+                    .map(line => BlockParser.dedent(line, BlockParser.TAB_SIZE)),
+            ),
             source: this.getSourceSince(start),
         };
     }
@@ -2267,9 +2305,12 @@ class BlockParser {
 
         return {
             // An underlined paragraph becomes a heading, which ends it, unless the line continues it
-            // lazily
-            paragraph: block.type === 'text'
-                && (!continued || depth < flow.depth || BlockParser.readUnderline(content) === null),
+            // lazily, and text indented as code starts no paragraph
+            paragraph: block.type === 'text' && (
+                continued
+                    ? depth < flow.depth || BlockParser.readUnderline(content) === null
+                    : !BlockParser.isIndented(content, BlockParser.TAB_SIZE)
+            ),
             depth: continued ? flow.depth : depth,
             fence: null,
         };
@@ -2423,7 +2464,9 @@ class BlockParser {
             });
 
             start = end + newline.length;
-        } while (newline !== '');
+
+            // A line ending ends a line, so none follows the last one
+        } while (newline !== '' && start < input.length);
 
         return lines;
     }

@@ -104,7 +104,7 @@ These are the blocks it reads:
 - Quotes, with each line starting with `>`
 - Lists, with items starting with `-`, `*`, or `+`, or with a number followed by `.` or `)`,
   nested by indentation, and with as many paragraphs per item as needed
-- Code blocks, fenced by three or more backticks or tildes, with an optional language
+- Code blocks, fenced by three or more backticks or tildes, with an optional language, or indented by four spaces
 - Horizontal rules, like `---`, `***`, or `___`
 
 A list is tight unless a blank line sets its items apart, or the blocks of an item.
