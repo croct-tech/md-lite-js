@@ -27,7 +27,7 @@ Perfect for those who need to handle basic Markdown syntax without the overhead 
 
 **Features**
 
-- 🪶 **Lightweight:**  Zero dependencies, under 5 KB gzipped.
+- 🪶 **Lightweight:**  Zero dependencies, under 8 KB gzipped.
 - 🌐 **Cross-environment:**  Works in Node.js and browsers.
 - ✍️ **Minimalist:** Supports only _italic_, **bold**, ~~strikethrough~~, `inline code`, [links](#), autolinks, 🖼️ images, ¶ paragraphs,
   line breaks, headings, quotes, lists, code blocks, and horizontal rules.
