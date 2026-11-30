@@ -4477,6 +4477,87 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'link with a title across a carriage return and a line feed': {
+            input: '[a](b "x\r\ny")',
+            output: {
+                type: 'link',
+                source: '[a](b "x\r\ny")',
+                href: 'b',
+                title: 'x\ny',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'link with a title across a carriage return': {
+            input: '[a](b "x\ry")',
+            output: {
+                type: 'link',
+                source: '[a](b "x\ry")',
+                href: 'b',
+                title: 'x\ny',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'link with a backslash before a blank line in its title': {
+            input: '[a](b "x\\\n\ny")',
+            output: {
+                type: 'fragment',
+                source: '[a](b "x\\\n\ny")',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '[a](b "x\\',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '[a](b "x\\',
+                                content: '[a](b "x\\',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'y")',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'y")',
+                                content: 'y")',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with an escaped quote before a line ending in its title': {
+            input: '[a](b "x\\"\ny")',
+            output: {
+                type: 'link',
+                source: '[a](b "x\\"\ny")',
+                href: 'b',
+                title: 'x"\ny',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'emphasis between a letter and a guillemet': {
+            input: 'a*«b*',
+            output: {
+                type: 'text',
+                source: 'a*«b*',
+                content: 'a*«b*',
+            },
+        },
         'image with formatted text': {
             input: 'Hello, ![**world**](image.png)!',
             output: {

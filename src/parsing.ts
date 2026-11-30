@@ -531,15 +531,7 @@ class MarkdownParser {
         }
 
         // The code is read as written, with each line ending as a space
-        let content = '';
-
-        for (let index = this.index + length; index < end - length; index++) {
-            const char = this.chars[index];
-
-            if (char !== '\r' || this.chars[index + 1] !== '\n') {
-                content += char === '\r' || char === '\n' ? ' ' : char;
-            }
-        }
+        const content = this.readLines(this.index + length, end - length, ' ');
 
         // A space at both ends, which lets code start or end with a backtick, isn't part of it,
         // unless the code is all spaces
@@ -566,7 +558,7 @@ class MarkdownParser {
         const destination = unescape(this.chars.slice(link.destinationStart, link.destinationEnd).join(''));
         const title = link.titleStart < 0
             ? {}
-            : {title: unescape(this.chars.slice(link.titleStart, link.titleEnd).join(''))};
+            : {title: unescape(this.readLines(link.titleStart, link.titleEnd, '\n'))};
 
         if (image) {
             return {
@@ -585,6 +577,23 @@ class MarkdownParser {
             children: content,
             source: source,
         };
+    }
+
+    /**
+     * Returns the characters between the given positions, with each line ending as the given text.
+     */
+    private readLines(start: number, end: number, lineEnding: string): string {
+        let text = '';
+
+        for (let index = start; index < end; index++) {
+            const char = this.chars[index];
+
+            if (char !== '\r' || this.chars[index + 1] !== '\n') {
+                text += MarkdownParser.isLineEnding(char) ? lineEnding : char;
+            }
+        }
+
+        return text;
     }
 
     private get done(): boolean {
@@ -784,7 +793,7 @@ class MarkdownParser {
                     return -1;
                 }
 
-                if (char === '\\') {
+                if (char === '\\' && isPunctuation(chars[index + 1])) {
                     index++;
                 }
             }
