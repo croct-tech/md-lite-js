@@ -1152,15 +1152,16 @@ type Flow = {
     readonly paragraph: boolean,
 
     /**
-     * The quotes and items that hold the open paragraph, from the outermost.
+     * The quotes and items that are open, from the outermost.
      *
      * Each quote is null and each item is its marker. A line continues those its markers or
-     * indentation reach, and continues the paragraph lazily past them, so it can't underline it.
+     * indentation reach, and continues the paragraph they hold lazily past them, so it can't
+     * underline it.
      */
     readonly containers: ReadonlyArray<ListMarker | null>,
 
     /**
-     * The fence of the code block that is open, or null for none.
+     * The fence of the code block that the innermost of the containers holds open, or null for none.
      */
     readonly fence: Fence | null,
 };
@@ -2285,16 +2286,12 @@ class BlockParser {
      * indentation reach, and what it holds past them, at any depth.
      */
     private static follow(flow: Flow, line: Line): Flow {
-        if (flow.fence !== null) {
-            return BlockParser.closes(line, flow.fence) ? BlockParser.START : flow;
-        }
-
         let content = line;
         let reached = 0;
 
-        // The line goes into the quotes and items holding the open paragraph that its markers or
-        // indentation reach
-        for (const container of flow.paragraph ? flow.containers : []) {
+        // The line goes into the open quotes and items that its markers or indentation reach, as a
+        // blank line stays in an item
+        for (const container of flow.containers) {
             if (container === null) {
                 const quote = BlockParser.classify(content);
 
@@ -2303,7 +2300,7 @@ class BlockParser {
                 }
 
                 content = quote.content;
-            } else if (BlockParser.isIndented(content, container.offset)) {
+            } else if (BlockParser.isBlankLine(content) || BlockParser.isIndented(content, container.offset)) {
                 content = BlockParser.dedent(content, container.offset);
             } else {
                 break;
@@ -2313,6 +2310,17 @@ class BlockParser {
         }
 
         const containers = flow.containers.slice(0, reached);
+
+        // The code of a fence runs up to the fence that closes it, or up to the end of what holds it
+        if (flow.fence !== null && reached === flow.containers.length) {
+            return BlockParser.closes(content, flow.fence)
+                ? {
+                    paragraph: false,
+                    containers: containers,
+                    fence: null,
+                }
+                : flow;
+        }
 
         let block = BlockParser.classify(content);
 
@@ -2329,27 +2337,21 @@ class BlockParser {
             block = BlockParser.classify(content);
         }
 
-        if (block.type === 'fence' && containers.length === 0) {
-            return {
-                paragraph: false,
-                containers: containers,
-                fence: block.fence,
-            };
-        }
-
-        // A line that starts no quote or item continues the open paragraph
-        const continued = flow.paragraph && containers.length === reached;
+        // A line of text that starts no quote or item continues the open paragraph, lazily where it
+        // doesn't reach all the quotes and items that hold the paragraph, which it keeps open
+        const continued = flow.paragraph && block.type === 'text' && containers.length === reached;
+        const lazy = continued && reached < flow.containers.length;
 
         return {
-            // An underlined paragraph becomes a heading, which ends it, unless the line continues it
-            // lazily, and text indented as code starts no paragraph
+            // An underlined paragraph becomes a heading, which ends it, and text indented as code
+            // starts no paragraph
             paragraph: block.type === 'text' && (
                 continued
-                    ? reached < flow.containers.length || BlockParser.readUnderline(content) === null
+                    ? lazy || BlockParser.readUnderline(content) === null
                     : !BlockParser.isIndented(content, BlockParser.TAB_SIZE)
             ),
-            containers: continued ? flow.containers : containers,
-            fence: null,
+            containers: lazy ? flow.containers : containers,
+            fence: block.type === 'fence' ? block.fence : null,
         };
     }
 

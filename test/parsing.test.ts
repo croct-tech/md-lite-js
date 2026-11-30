@@ -6490,6 +6490,171 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'paragraph after a heading in a list item in a quote': {
+            input: '> - # h\n>     b\nc',
+            output: {
+                type: 'quote',
+                source: '> - # h\n>     b\nc',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- # h\n>     b\nc',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- # h\n>     b\nc',
+                                children: [
+                                    {
+                                        type: 'heading',
+                                        source: '# h',
+                                        level: 1,
+                                        children: {
+                                            type: 'text',
+                                            source: 'h',
+                                            content: 'h',
+                                        },
+                                    },
+                                    {
+                                        type: 'text',
+                                        source: 'b\nc',
+                                        content: 'b\nc',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'paragraph after a blank line in a list item in a quote': {
+            input: '> - a\n>\n>     b\nc',
+            output: {
+                type: 'quote',
+                source: '> - a\n>\n>     b\nc',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- a\n>\n>     b\nc',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- a\n>\n>     b\nc',
+                                children: [
+                                    {
+                                        type: 'paragraph',
+                                        source: 'a',
+                                        children: [
+                                            {
+                                                type: 'text',
+                                                source: 'a',
+                                                content: 'a',
+                                            },
+                                        ],
+                                    },
+                                    {
+                                        type: 'paragraph',
+                                        source: '  b\nc',
+                                        children: [
+                                            {
+                                                type: 'text',
+                                                source: 'b\nc',
+                                                content: 'b\nc',
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'fence in a list item in a quote before text': {
+            input: '> - ```\n>   a\nb',
+            output: {
+                type: 'fragment',
+                source: '> - ```\n>   a\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - ```\n>   a',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- ```\n>   a',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- ```\n>   a',
+                                        children: [
+                                            {
+                                                type: 'codeBlock',
+                                                source: '```\n>   a',
+                                                content: 'a',
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'fence closed in a list item in a quote before text': {
+            input: '> - ```\n>   a\n>   ```\nb',
+            output: {
+                type: 'fragment',
+                source: '> - ```\n>   a\n>   ```\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - ```\n>   a\n>   ```',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- ```\n>   a\n>   ```',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- ```\n>   a\n>   ```',
+                                        children: [
+                                            {
+                                                type: 'codeBlock',
+                                                source: '```\n>   a\n>   ```',
+                                                content: 'a',
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
         'a list item set far from its marker': {
             input: '-     Far',
             output: {
