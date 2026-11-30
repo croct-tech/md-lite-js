@@ -72,6 +72,10 @@ You can find the full AST definition [here](/src/ast.ts).
 Each node's `source` is the exact text of the input it was parsed from, markers included.
 Nodes nested deeper than 100 levels are read as text, so that no input can exhaust the stack.
 
+Italic and bold are read as [CommonMark](https://spec.commonmark.org) reads emphasis, with `*` or `_`,
+and strikethrough as [GitHub Flavored Markdown](https://github.github.com/gfm/) does, with one or two `~`.
+So `2 * 3 * 4` and `snake_case` read as text, and `***both***` as an italic holding a bold.
+
 #### Parsing blocks
 
 By default, the parser reads only inline formatting and paragraphs, which suits short texts, like titles.

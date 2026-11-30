@@ -130,11 +130,11 @@ describe('A Markdown render function', () => {
                 source: '***Bold and italic***',
                 children: [
                     {
-                        type: 'bold',
+                        type: 'italic',
                         source: '***Bold and italic***',
                         children: {
-                            type: 'italic',
-                            source: '*Bold and italic*',
+                            type: 'bold',
+                            source: '**Bold and italic**',
                             children: {
                                 type: 'text',
                                 source: 'Bold and italic',
@@ -282,12 +282,12 @@ describe('A Markdown render function', () => {
                 },
                 {
                     index: 8,
-                    type: 'bold',
+                    type: 'italic',
                     source: '***Bold and italic***',
                     children: {
                         index: 7,
-                        type: 'italic',
-                        source: '*Bold and italic*',
+                        type: 'bold',
+                        source: '**Bold and italic**',
                         children: {
                             index: 6,
                             type: 'text',
