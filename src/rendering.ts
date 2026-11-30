@@ -28,6 +28,7 @@ type VisitedMarkdownNodeMap<C> = {
         alt: string,
         title?: string,
     },
+    lineBreak: Record<never, never>,
     paragraph: {
         children: C[],
     },
@@ -76,6 +77,11 @@ export interface MarkdownRenderer<T> {
     image(node: VisitedMarkdownNode<T, 'image'>): T;
     paragraph(node: VisitedMarkdownNode<T, 'paragraph'>): T;
     fragment(node: VisitedMarkdownNode<T, 'fragment'>): T;
+
+    /**
+     * Renders a hard line break, or a line ending as text when not given.
+     */
+    lineBreak?(node: VisitedMarkdownNode<T, 'lineBreak'>): T;
 
     /**
      * Renders a heading, or its text as a paragraph when not given.
@@ -178,6 +184,20 @@ function visit<T>(root: MarkdownNode, visitor: MarkdownRenderer<T>): T {
 
             case 'image':
                 return visitor.image({
+                    ...node,
+                    index: index++,
+                });
+
+            case 'lineBreak':
+                if (visitor.lineBreak === undefined) {
+                    return visitNode({
+                        type: 'text',
+                        content: '\n',
+                        source: node.source,
+                    });
+                }
+
+                return visitor.lineBreak({
                     ...node,
                     index: index++,
                 });

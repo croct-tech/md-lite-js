@@ -226,13 +226,6 @@ class MarkdownParser {
 
     private depth = 0;
 
-    private static readonly NEWLINE = ['\r\n', '\r', '\n'];
-
-    private static readonly NEW_PARAGRAPH = MarkdownParser.NEWLINE
-        .flatMap(prefix => MarkdownParser.NEWLINE.map(suffix => prefix + suffix))
-        // A carriage return followed by a line feed is a single newline
-        .filter(newlines => newlines !== '\r\n');
-
     /**
      * The characters that may start a node, end what is read or escape another character.
      */
@@ -251,20 +244,50 @@ class MarkdownParser {
     }
 
     /**
-     * Parses the given text into a tree of nodes.
+     * Parses the given Markdown into a tree of nodes, reading it as paragraphs.
      *
-     * The nodes have their source in the Markdown the map gives, if any, like a paragraph of
-     * a quote, whose source reads with the quote's markers.
+     * As the spec reads paragraphs, each line is read without the spaces and tabs it starts with,
+     * and the text without the blank lines before it, nor the whitespace it ends with.
      */
-    public static parse(input: string, map: SourceMap | null = null): MarkdownNode {
-        const chars = [...input];
-        const parser = new MarkdownParser(
-            chars,
-            map ?? MarkdownParser.createSourceMap(input, chars),
-            MarkdownParser.findBounds(chars),
-        );
+    public static parse(markdown: string): MarkdownNode {
+        const chars: string[] = [];
+        const positions: number[] = [];
 
-        return parser.parseNext();
+        let position = 0;
+        let lineStart = true;
+
+        for (const char of markdown) {
+            const lineEnding = MarkdownParser.isLineEnding(char);
+
+            if (!lineStart || (char !== ' ' && char !== '\t' && (!lineEnding || chars.length > 0))) {
+                // A carriage return alone is read as a line feed, so that it can't make one line ending
+                // with a line feed after the spaces and tabs of a blank line
+                chars.push(char === '\r' && markdown[position + 1] !== '\n' ? '\n' : char);
+                positions.push(position);
+                lineStart = lineEnding;
+            }
+
+            position += char.length;
+        }
+
+        while (chars.length > 0 && ' \t\r\n'.includes(chars[chars.length - 1])) {
+            chars.pop();
+        }
+
+        positions.length = chars.length;
+
+        return MarkdownParser.parseInline(chars, {markdown: markdown, positions: positions});
+    }
+
+    /**
+     * Parses the given characters of a paragraph into a tree of nodes.
+     *
+     * The nodes have their source in the Markdown the map gives, like a paragraph of a quote, whose
+     * source reads with the quote's markers. The lines start past their spaces and tabs, and the
+     * paragraph ends past its whitespace.
+     */
+    public static parseInline(chars: string[], map: SourceMap): MarkdownNode {
+        return new MarkdownParser(chars, map, MarkdownParser.findBounds(chars)).parseNext();
     }
 
     /**
@@ -307,29 +330,71 @@ class MarkdownParser {
                 break;
             }
 
-            if (this.matches(...MarkdownParser.NEW_PARAGRAPH)) {
-                const paragraphEndIndex = this.index;
+            // A line ending, or a backslash before one, ends the paragraph or breaks the line
+            const lineEnding = char === '\\' ? this.index + 1 : this.index;
+            const nextLine = MarkdownParser.isLineEnding(this.chars[lineEnding])
+                ? MarkdownParser.skipLineEnding(this.chars, lineEnding)
+                : -1;
 
-                inlines.pushText(text, textStartIndex, paragraphEndIndex);
-                text = '';
+            // As lines are read without the spaces and tabs they start with, a blank line is empty,
+            // and a backslash before one is text
+            const blank = nextLine >= 0 && MarkdownParser.isLineEnding(this.chars[nextLine]);
 
-                while (MarkdownParser.NEWLINE.includes(this.current)) {
-                    this.advance();
+            if (nextLine >= 0 && (char !== '\\' || !blank)) {
+                let textEndIndex = this.index;
+
+                // The spaces a line ends with are not part of it, nor the tabs a paragraph ends with
+                while (
+                    char !== '\\'
+                    && (this.chars[textEndIndex - 1] === ' ' || (blank && this.chars[textEndIndex - 1] === '\t'))
+                ) {
+                    textEndIndex--;
                 }
 
-                const children = inlines.close();
+                text = text.slice(0, text.length - this.index + textEndIndex);
 
-                if (children.length > 0 || paragraphs.length > 0) {
+                if (blank) {
+                    inlines.pushText(text, textStartIndex, textEndIndex);
+                    text = '';
+
                     paragraphs.push({
                         type: 'paragraph',
-                        children: children,
-                        source: this.getSource(paragraphStartIndex, paragraphEndIndex),
+                        children: inlines.close(),
+                        source: this.getSource(paragraphStartIndex, this.index),
                     });
+
+                    this.seek(nextLine);
+
+                    while (MarkdownParser.isLineEnding(this.current)) {
+                        this.advance();
+                    }
+
+                    inlines = this.createInlines();
+                    paragraphStartIndex = this.index;
+                    textStartIndex = this.index;
+
+                    continue;
                 }
 
-                inlines = this.createInlines();
-                paragraphStartIndex = this.index;
-                textStartIndex = this.index;
+                // Two spaces or more before a line ending, or a backslash, make a hard break
+                if (char === '\\' || this.index - textEndIndex > 1) {
+                    inlines.pushText(text, textStartIndex, textEndIndex);
+                    inlines.push(
+                        {
+                            type: 'lineBreak',
+                            source: this.getSource(textEndIndex, nextLine),
+                        },
+                        textEndIndex,
+                        nextLine,
+                    );
+
+                    text = '';
+                    textStartIndex = nextLine;
+                } else {
+                    text += '\n';
+                }
+
+                this.seek(nextLine);
 
                 continue;
             }
@@ -384,21 +449,18 @@ class MarkdownParser {
                 };
         }
 
-        if (children.length > 0) {
-            paragraphs.push({
-                type: 'paragraph',
-                children: children,
-                source: this.getSource(paragraphStartIndex, this.index),
-            });
-        }
+        paragraphs.push({
+            type: 'paragraph',
+            children: children,
+            source: this.getSource(paragraphStartIndex, this.index),
+        });
 
-        return paragraphs.length === 1
-            ? paragraphs[0]
-            : {
-                type: 'fragment',
-                children: paragraphs,
-                source: this.getSource(startIndex, this.index),
-            };
+        // A paragraph is only read where another follows, so there are two or more
+        return {
+            type: 'fragment',
+            children: paragraphs,
+            source: this.getSource(startIndex, this.index),
+        };
     }
 
     /**
@@ -536,16 +598,6 @@ class MarkdownParser {
         this.index = index;
     }
 
-    private matches(...lookahead: string[]): boolean {
-        for (const substring of lookahead) {
-            if (MarkdownParser.matchesAt(this.chars, this.index, substring)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private getSource(start: number, end: number): string {
         if (start === end) {
             return '';
@@ -554,25 +606,6 @@ class MarkdownParser {
         const {markdown, positions} = this.map;
 
         return markdown.slice(positions[start], positions[end - 1] + this.chars[end - 1].length);
-    }
-
-    /**
-     * Returns the map of a text read from itself.
-     */
-    private static createSourceMap(input: string, chars: string[]): SourceMap {
-        const positions: number[] = [];
-
-        let position = 0;
-
-        for (const char of chars) {
-            positions.push(position);
-            position += char.length;
-        }
-
-        return {
-            markdown: input,
-            positions: positions,
-        };
     }
 
     /**
@@ -608,14 +641,6 @@ class MarkdownParser {
         const bracketStops = new Array<number>(positions.length).fill(length);
         const linkStarts = new Array<number>(positions.length).fill(length);
 
-        const matches = (index: number, substring: string): boolean => (
-            MarkdownParser.matchesAt(chars, index, substring)
-        );
-
-        const isParagraphBreak = (index: number): boolean => (
-            MarkdownParser.NEW_PARAGRAPH.some(newlines => matches(index, newlines))
-        );
-
         // Where the closest string of backticks after the position being read starts, by its length,
         // and how many backticks there are from the position on, as a string is read from its end
         const backtickStrings = new Map<number, number>();
@@ -634,15 +659,8 @@ class MarkdownParser {
                 end++;
             }
 
-            if (chars[end] === '\n' || chars[end] === '\r') {
-                end += chars[end] === '\r' && chars[end + 1] === '\n' ? 2 : 1;
-
-                while (chars[end] === ' ' || chars[end] === '\t') {
-                    end++;
-                }
-            }
-
-            return end;
+            // The next line is read without the spaces and tabs it starts with
+            return MarkdownParser.isLineEnding(chars[end]) ? MarkdownParser.skipLineEnding(chars, end) : end;
         };
 
         // Returns where the destination of a link that starts at the given position ends, or -1
@@ -753,7 +771,7 @@ class MarkdownParser {
                 }
 
                 // A title can't span paragraphs, nor hold an opening parenthesis in parentheses
-                if ((closing === ')' && char === '(') || isParagraphBreak(index)) {
+                if ((closing === ')' && char === '(') || MarkdownParser.isParagraphBreak(chars, index)) {
                     return -1;
                 }
 
@@ -814,7 +832,7 @@ class MarkdownParser {
 
             // An escaped character is read along with the backslash, as text
             const escaped = char === '\\' && isPunctuation(chars[index + 1]);
-            const paragraphBreak = (char === '\n' || char === '\r') && isParagraphBreak(index);
+            const paragraphBreak = MarkdownParser.isParagraphBreak(chars, index);
 
             if (char === '`') {
                 backticks = chars[index + 1] === '`' ? backticks + 1 : 1;
@@ -896,19 +914,36 @@ class MarkdownParser {
             return node.alt;
         }
 
+        if (node.type === 'lineBreak') {
+            return '\n';
+        }
+
         const children = 'children' in node ? [node.children].flat() : [];
 
         return 'content' in node ? node.content : children.map(child => MarkdownParser.readText(child)).join('');
     }
 
-    private static matchesAt(chars: string[], index: number, substring: string): boolean {
-        for (let offset = 0; offset < substring.length; offset++) {
-            if (chars[index + offset] !== substring[offset]) {
-                return false;
-            }
-        }
+    /**
+     * Tells whether the given position holds a line ending followed by a blank line, ending a paragraph.
+     *
+     * As lines are read without the spaces and tabs they start with, a blank line is empty.
+     */
+    private static isParagraphBreak(chars: string[], index: number): boolean {
+        return MarkdownParser.isLineEnding(chars[index])
+            && MarkdownParser.isLineEnding(chars[MarkdownParser.skipLineEnding(chars, index)]);
+    }
 
-        return true;
+    /**
+     * Returns where the line ending at the given position ends.
+     *
+     * A carriage return followed by a line feed is a single line ending.
+     */
+    private static skipLineEnding(chars: string[], index: number): number {
+        return index + (chars[index] === '\r' && chars[index + 1] === '\n' ? 2 : 1);
+    }
+
+    private static isLineEnding(char: string | undefined): boolean {
+        return char === '\n' || char === '\r';
     }
 }
 
@@ -1860,7 +1895,7 @@ class BlockParser {
 
         positions.length -= text.length - end;
 
-        return MarkdownParser.parse(text.slice(0, end), {markdown: this.markdown, positions: positions});
+        return MarkdownParser.parseInline([...text.slice(0, end)], {markdown: this.markdown, positions: positions});
     }
 
     /**

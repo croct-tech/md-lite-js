@@ -115,7 +115,7 @@ describe('A Markdown parser function', () => {
             input: '\n\n\r\nFirst paragraph.\n\n\r\nSecond paragraph.\n\n\r\n',
             output: {
                 type: 'fragment',
-                source: '\n\n\r\nFirst paragraph.\n\n\r\nSecond paragraph.\n\n\r\n',
+                source: 'First paragraph.\n\n\r\nSecond paragraph.',
                 children: [
                     {
                         type: 'paragraph',
@@ -146,7 +146,7 @@ describe('A Markdown parser function', () => {
             input: '\n\r\r\n',
             output: {
                 type: 'fragment',
-                source: '\n\r\r\n',
+                source: '',
                 children: [],
             },
         },
@@ -155,14 +155,14 @@ describe('A Markdown parser function', () => {
             output: {
                 type: 'text',
                 source: 'First\r\nSecond',
-                content: 'First\r\nSecond',
+                content: 'First\nSecond',
             },
         },
         'paragraphs multiple newlines': {
             input: '\n\n\nFirst paragraph.\n\n\nSecond paragraph.\n\n\n\n',
             output: {
                 type: 'fragment',
-                source: '\n\n\nFirst paragraph.\n\n\nSecond paragraph.\n\n\n\n',
+                source: 'First paragraph.\n\n\nSecond paragraph.',
                 children: [
                     {
                         type: 'paragraph',
@@ -1173,15 +1173,856 @@ describe('A Markdown parser function', () => {
         'paragraph before blank lines': {
             input: 'Hello, world!\n\n',
             output: {
-                type: 'paragraph',
+                type: 'text',
                 source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'hard line break of two spaces': {
+            input: 'Hello,  \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \nworld!',
                 children: [
                     {
                         type: 'text',
-                        source: 'Hello, world!',
-                        content: 'Hello, world!',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
                     },
                 ],
+            },
+        },
+        'hard line break of more spaces': {
+            input: 'Hello,     \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,     \nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '     \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a backslash': {
+            input: 'Hello,\\\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a backslash after a space': {
+            input: 'Hello, \\\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, \\\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line breaks in a row': {
+            input: 'Hello,\\\n\\\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\n\\\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a carriage return': {
+            input: 'Hello,  \rworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \rworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \r',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a carriage return and a line feed': {
+            input: 'Hello,\\\r\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\r\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\r\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break before an indented line': {
+            input: 'Hello,  \n   world!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \n   world!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break after a tab': {
+            input: 'Hello,\t  \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\t  \nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,\t',
+                        content: 'Hello,\t',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break after an emphasis': {
+            input: '*Hello*,  \nworld!',
+            output: {
+                type: 'fragment',
+                source: '*Hello*,  \nworld!',
+                children: [
+                    {
+                        type: 'italic',
+                        source: '*Hello*',
+                        children: {
+                            type: 'text',
+                            source: 'Hello',
+                            content: 'Hello',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: ',',
+                        content: ',',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break in an emphasis': {
+            input: '*Hello,  \nworld*!',
+            output: {
+                type: 'fragment',
+                source: '*Hello,  \nworld*!',
+                children: [
+                    {
+                        type: 'italic',
+                        source: '*Hello,  \nworld*',
+                        children: {
+                            type: 'fragment',
+                            source: 'Hello,  \nworld',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'Hello,',
+                                    content: 'Hello,',
+                                },
+                                {
+                                    type: 'lineBreak',
+                                    source: '  \n',
+                                },
+                                {
+                                    type: 'text',
+                                    source: 'world',
+                                    content: 'world',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break in a link': {
+            input: '[Hello,  \nworld](a)!',
+            output: {
+                type: 'fragment',
+                source: '[Hello,  \nworld](a)!',
+                children: [
+                    {
+                        type: 'link',
+                        source: '[Hello,  \nworld](a)',
+                        href: 'a',
+                        children: {
+                            type: 'fragment',
+                            source: 'Hello,  \nworld',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'Hello,',
+                                    content: 'Hello,',
+                                },
+                                {
+                                    type: 'lineBreak',
+                                    source: '  \n',
+                                },
+                                {
+                                    type: 'text',
+                                    source: 'world',
+                                    content: 'world',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break at the start of a link': {
+            input: '[  \nworld](a)!',
+            output: {
+                type: 'fragment',
+                source: '[  \nworld](a)!',
+                children: [
+                    {
+                        type: 'link',
+                        source: '[  \nworld](a)',
+                        href: 'a',
+                        children: {
+                            type: 'fragment',
+                            source: '  \nworld',
+                            children: [
+                                {
+                                    type: 'lineBreak',
+                                    source: '  \n',
+                                },
+                                {
+                                    type: 'text',
+                                    source: 'world',
+                                    content: 'world',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break at the end of a link': {
+            input: '[Hello,\\\n](a)!',
+            output: {
+                type: 'fragment',
+                source: '[Hello,\\\n](a)!',
+                children: [
+                    {
+                        type: 'link',
+                        source: '[Hello,\\\n](a)',
+                        href: 'a',
+                        children: {
+                            type: 'fragment',
+                            source: 'Hello,\\\n',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'Hello,',
+                                    content: 'Hello,',
+                                },
+                                {
+                                    type: 'lineBreak',
+                                    source: '\\\n',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break in an image': {
+            input: '![Hello,  \nworld](a)',
+            output: {
+                type: 'image',
+                source: '![Hello,  \nworld](a)',
+                src: 'a',
+                alt: 'Hello,\nworld',
+            },
+        },
+        'soft line break after spaces': {
+            input: 'Hello, \nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello, \nworld!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'soft line break before spaces': {
+            input: 'Hello,\n   world!',
+            output: {
+                type: 'text',
+                source: 'Hello,\n   world!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'soft line break before a tab': {
+            input: 'Hello,\n\tworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\n\tworld!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'soft line break after a tab': {
+            input: 'Hello,\t\nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\t\nworld!',
+                content: 'Hello,\t\nworld!',
+            },
+        },
+        'soft line break after a space and a tab': {
+            input: 'Hello,  \t\nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,  \t\nworld!',
+                content: 'Hello,  \t\nworld!',
+            },
+        },
+        'soft line break after a tab and a space': {
+            input: 'Hello,\t \nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\t \nworld!',
+                content: 'Hello,\t\nworld!',
+            },
+        },
+        'soft line break of a carriage return': {
+            input: 'Hello,\rworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\rworld!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'spaces at the end': {
+            input: 'Hello, world!  ',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'spaces and tabs at the end': {
+            input: 'Hello, world! \t ',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'backslash at the end': {
+            input: 'Hello, world!\\',
+            output: {
+                type: 'text',
+                source: 'Hello, world!\\',
+                content: 'Hello, world!\\',
+            },
+        },
+        'backslash before a line ending at the end': {
+            input: 'Hello, world!\\\n',
+            output: {
+                type: 'text',
+                source: 'Hello, world!\\',
+                content: 'Hello, world!\\',
+            },
+        },
+        'spaces before a line ending at the end': {
+            input: 'Hello, world!  \n',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'spaces at the start': {
+            input: '   Hello, world!',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'backslash before a blank line': {
+            input: 'Hello,\\\n\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\n\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,\\',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,\\',
+                                content: 'Hello,\\',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'spaces before a blank line': {
+            input: 'Hello,  \n\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \n\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,  ',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'spaces and tabs before a blank line': {
+            input: 'Hello, \t\n\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, \t\n\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello, \t',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'blank line of spaces': {
+            input: 'Hello,\n   \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\n   \nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'blank line of tabs': {
+            input: 'Hello,\n\t\t\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\n\t\t\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'blank lines of spaces before a paragraph': {
+            input: 'Hello,\n \n  \n   world!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\n \n  \n   world!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'paragraph after blank lines of spaces': {
+            input: '  \n \t\nHello, world!',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'inline code across indented lines': {
+            input: '`Hello,\n   world!`',
+            output: {
+                type: 'code',
+                source: '`Hello,\n   world!`',
+                content: 'Hello, world!',
+            },
+        },
+        'inline code with spaces before a line ending': {
+            input: '`Hello,  \nworld!`',
+            output: {
+                type: 'code',
+                source: '`Hello,  \nworld!`',
+                content: 'Hello,   world!',
+            },
+        },
+        'inline code with a tab before a line ending': {
+            input: '`Hello,\t\n\tworld!`',
+            output: {
+                type: 'code',
+                source: '`Hello,\t\n\tworld!`',
+                content: 'Hello,\t world!',
+            },
+        },
+        'inline code across a blank line of spaces': {
+            input: '`Hello,\n  \nworld!`',
+            output: {
+                type: 'fragment',
+                source: '`Hello,\n  \nworld!`',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '`Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '`Hello,',
+                                content: '`Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!`',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!`',
+                                content: 'world!`',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with a title across indented lines': {
+            input: '[Hello](a "x\n   y")',
+            output: {
+                type: 'link',
+                source: '[Hello](a "x\n   y")',
+                href: 'a',
+                title: 'x\ny',
+                children: {
+                    type: 'text',
+                    source: 'Hello',
+                    content: 'Hello',
+                },
+            },
+        },
+        'link with a title across a blank line of spaces': {
+            input: '[Hello](a "x\n  \ny")',
+            output: {
+                type: 'fragment',
+                source: '[Hello](a "x\n  \ny")',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '[Hello](a "x',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '[Hello](a "x',
+                                content: '[Hello](a "x',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'y")',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'y")',
+                                content: 'y")',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with a destination after an indented line': {
+            input: '[Hello](\n   a)',
+            output: {
+                type: 'link',
+                source: '[Hello](\n   a)',
+                href: 'a',
+                children: {
+                    type: 'text',
+                    source: 'Hello',
+                    content: 'Hello',
+                },
+            },
+        },
+        'link across a blank line of spaces': {
+            input: '[Hello,\n  \nworld](a)',
+            output: {
+                type: 'fragment',
+                source: '[Hello,\n  \nworld](a)',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '[Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '[Hello,',
+                                content: '[Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world](a)',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world](a)',
+                                content: 'world](a)',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'non-breaking spaces around a paragraph': {
+            input: ' Hello, world! ',
+            output: {
+                type: 'text',
+                source: ' Hello, world! ',
+                content: ' Hello, world! ',
             },
         },
         strike: {
@@ -3065,8 +3906,8 @@ describe('A Markdown parser function', () => {
             input: '[a](b '.repeat(100),
             output: {
                 type: 'text',
-                source: '[a](b '.repeat(100),
-                content: '[a](b '.repeat(100),
+                source: '[a](b '.repeat(100).slice(0, -1),
+                content: '[a](b '.repeat(100).slice(0, -1),
             },
         },
         'headings of every level': {

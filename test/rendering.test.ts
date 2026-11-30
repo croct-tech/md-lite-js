@@ -227,7 +227,7 @@ describe('A Markdown render function', () => {
     });
 
     it('should assign a global index to each node', () => {
-        const input = '**Bold**\n*Italic*\n***Bold and italic***\n';
+        const input = '**Bold**\n*Italic*\n***Bold and italic***';
 
         const result = render<MarkdownNode>(input, {
             fragment: node => node,
@@ -242,9 +242,9 @@ describe('A Markdown render function', () => {
         });
 
         expect(result).toEqual({
-            index: 10,
+            index: 9,
             type: 'fragment',
-            source: '**Bold**\n*Italic*\n***Bold and italic***\n',
+            source: '**Bold**\n*Italic*\n***Bold and italic***',
             children: [
                 {
                     index: 1,
@@ -295,12 +295,6 @@ describe('A Markdown render function', () => {
                             source: 'Bold and italic',
                         },
                     },
-                },
-                {
-                    index: 9,
-                    type: 'text',
-                    content: '\n',
-                    source: '\n',
                 },
             ],
         });
@@ -374,6 +368,19 @@ describe('A Markdown render function', () => {
             {blocks: true},
         );
 
-        expect(html).toBe('<ul><p>- One</p><p>  Still one</p></ul>');
+        expect(html).toBe('<ul><p>- One</p><p>Still one</p></ul>');
+    });
+
+    it('should render hard line breaks', () => {
+        const html = render('One  \nTwo\\\nThree', {
+            ...inline,
+            lineBreak: () => '<br>',
+        });
+
+        expect(html).toBe('One<br>Two<br>Three');
+    });
+
+    it('should render hard line breaks a renderer does not render as line endings', () => {
+        expect(render('One  \nTwo\\\nThree', inline)).toBe('One\nTwo\nThree');
     });
 });

@@ -24,6 +24,7 @@ type MarkdownNodeMap = {
         alt: string,
         title?: string,
     },
+    lineBreak: Record<never, never>,
     paragraph: {
         children: MarkdownNode[],
     },

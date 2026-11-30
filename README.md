@@ -30,7 +30,7 @@ Perfect for those who need to handle basic Markdown syntax without the overhead 
 - 🪶 **Lightweight:**  Zero dependencies, under 5 KB gzipped.
 - 🌐 **Cross-environment:**  Works in Node.js and browsers.
 - ✍️ **Minimalist:** Supports only _italic_, **bold**, ~~strikethrough~~, `inline code`, [links](#), 🖼️ images, ¶ paragraphs,
-  headings, quotes, lists, code blocks, and horizontal rules.
+  line breaks, headings, quotes, lists, code blocks, and horizontal rules.
 - 🛠 **Flexible:** Render whatever you want, from HTML to JSX.
 
 ### Who is this library for?
@@ -76,6 +76,10 @@ Italic and bold are read as [CommonMark](https://spec.commonmark.org) reads emph
 and strikethrough as [GitHub Flavored Markdown](https://github.github.com/gfm/) does, with one or two `~`.
 So `2 * 3 * 4` and `snake_case` read as text, and `***both***` as an italic holding a bold.
 
+Line endings also read as they do in CommonMark. A line ending in a paragraph is a `\n` in its text, without the spaces
+around it, while two or more spaces before it, or a backslash, make a hard line break. A blank line, even one with spaces,
+separates paragraphs.
+
 #### Parsing blocks
 
 By default, the parser reads only inline formatting and paragraphs, which suits short texts, like titles.
@@ -120,6 +124,7 @@ const html = render(markdown, {
     code: node => `<code>${node.content}</code>`,
     link: node => `<a href="${node.href}">${node.children}</a>`,
     image: node => `<img src="${node.src}" alt="${node.alt}">`,
+    lineBreak: () => '<br>',
     paragraph: node => `<p>${node.children.join('')}</p>`,
     heading: node => `<h${node.level}>${node.children}</h${node.level}>`,
     quote: node => `<blockquote>${node.children.join('')}</blockquote>`,
@@ -148,6 +153,7 @@ const jsx = render(markdown, {
     code: node => <code key={node.index}>{node.content}</code>,
     link: node => <a key={node.index} href={node.href}>{node.children}</a>,
     image: node => <img key={node.index} src={node.src} alt={node.alt} />,
+    lineBreak: node => <br key={node.index} />,
     paragraph: node => <p key={node.index}>{node.children}</p>,
     heading: node => {
         const Heading = `h${node.level}` as const;
@@ -187,6 +193,8 @@ To render blocks from a string, pass the same option to `render`, like `render(m
 The render functions for blocks are optional. A block without one, like a list
 when `unorderedList` is not given, is rendered as a paragraph of its source text,
 with its inline formatting, as it would be if blocks were not parsed.
+
+The `lineBreak` function is optional too. Without it, a hard line break is rendered as text holding a line ending.
 
 ## Contributing
 
