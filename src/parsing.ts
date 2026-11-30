@@ -1066,6 +1066,11 @@ type Line = {
     padding: number,
 
     /**
+     * The column the content starts at, which tells how far a tab in it reaches.
+     */
+    column: number,
+
+    /**
      * Where the text of the content starts, past the spaces and tabs it starts with.
      *
      * It is the length of the content when the line is blank.
@@ -2118,7 +2123,7 @@ class BlockParser {
 
         const {content} = line;
 
-        const index = BlockParser.skipIndentation(content);
+        const index = BlockParser.skipIndentation(line);
         const char = content[index];
 
         // The run of the character tells the level of a heading and the delimiter of a fence
@@ -2129,7 +2134,7 @@ class BlockParser {
                 // The space after the marker is part of it, even when it is part of a tab
                 return {
                     type: 'quote',
-                    content: BlockParser.dedent(BlockParser.cut(line, index + 1), 1, index + 1),
+                    content: BlockParser.dedent(BlockParser.cut(line, index + 1), 1),
                 };
 
             case '#':
@@ -2154,7 +2159,7 @@ class BlockParser {
                     type: 'fence',
                     fence: {
                         delimiter: content.slice(index, end),
-                        indent: index,
+                        indent: BlockParser.getColumn(line, index) - line.column,
                         info: content.slice(end),
                     },
                 };
@@ -2198,7 +2203,9 @@ class BlockParser {
             return null;
         }
 
-        let column = end;
+        const start = BlockParser.getColumn(line, end);
+
+        let column = start;
 
         for (const space of content.slice(end, BlockParser.skip(content, BlockParser.SPACE, end))) {
             column = BlockParser.advanceColumn(column, space);
@@ -2208,15 +2215,15 @@ class BlockParser {
 
         // The content starts a column past the marker when empty, or when set as far apart as code
         // would be, which keeps the columns past that one as spaces
-        const gap = empty || column - end > BlockParser.TAB_SIZE ? 1 : column - end;
+        const gap = empty || column - start > BlockParser.TAB_SIZE ? 1 : column - start;
 
         return {
             delimiter: content[end - 1],
             start: end - index > 1 ? Number.parseInt(content.slice(index, end - 1), 10) : null,
-            offset: end + gap,
+            offset: start - line.column + gap,
             content: empty
                 ? BlockParser.cut(line, content.length)
-                : BlockParser.dedent(BlockParser.cut(line, end), gap, end),
+                : BlockParser.dedent(BlockParser.cut(line, end), gap),
         };
     }
 
@@ -2249,7 +2256,7 @@ class BlockParser {
      */
     private static readUnderline(line: Line): number | null {
         const {content} = line;
-        const index = BlockParser.skipIndentation(content);
+        const index = BlockParser.skipIndentation(line);
         const char = content[index];
 
         if (line.lazy || (char !== '=' && char !== '-')) {
@@ -2383,12 +2390,14 @@ class BlockParser {
     /**
      * Returns the index past the indentation a block may start with.
      *
-     * The indentation is up to 3 spaces, as more would make the line code.
+     * The indentation is up to 3 columns, as more would make the line code.
      */
-    private static skipIndentation(content: string): number {
+    private static skipIndentation(line: Line): number {
+        const {content} = line;
+
         let index = 0;
 
-        while (index < 3 && content[index] === ' ') {
+        while (BlockParser.SPACE.includes(content[index]) && BlockParser.getColumn(line, index + 1) - line.column < 4) {
             index++;
         }
 
@@ -2431,6 +2440,19 @@ class BlockParser {
     }
 
     /**
+     * Returns the column of the content of the line at the given index.
+     */
+    private static getColumn(line: Line, index: number): number {
+        let {column} = line;
+
+        for (const char of line.content.slice(0, index)) {
+            column = BlockParser.advanceColumn(column, char);
+        }
+
+        return column;
+    }
+
+    /**
      * Returns the column past the given character, with tabs reaching the next tab stop.
      */
     private static advanceColumn(column: number, char: string): number {
@@ -2441,31 +2463,31 @@ class BlockParser {
      * Tells whether the line is indented by the given columns or more, reading no further.
      */
     private static isIndented(line: Line, columns: number): boolean {
-        let column = 0;
+        let {column} = line;
 
-        for (let index = 0; index < line.text && column < columns; index++) {
+        for (let index = 0; index < line.text && column - line.column < columns; index++) {
             column = BlockParser.advanceColumn(column, line.content[index]);
         }
 
-        return column >= columns;
+        return column - line.column >= columns;
     }
 
     /**
-     * Removes up to the given columns of indentation from a line starting at the given column.
+     * Removes up to the given columns of indentation from a line.
      *
      * The columns of a tab past them are kept as spaces.
      */
-    private static dedent(line: Line, width: number, start = 0): Line {
+    private static dedent(line: Line, width: number): Line {
         const {content} = line;
 
-        let column = start;
+        let {column} = line;
         let index = 0;
 
-        while (index < content.length && column - start < width && BlockParser.SPACE.includes(content[index])) {
+        while (index < content.length && column - line.column < width && BlockParser.SPACE.includes(content[index])) {
             const next = BlockParser.advanceColumn(column, content[index]);
 
-            if (next - start > width) {
-                return BlockParser.cut(line, index + 1, next - start - width);
+            if (next - line.column > width) {
+                return BlockParser.cut(line, index + 1, next - line.column - width);
             }
 
             column = next;
@@ -2486,6 +2508,7 @@ class BlockParser {
             content: content,
             start: line.start + Math.max(index - line.padding, 0),
             padding: padding + Math.max(line.padding - index, 0),
+            column: BlockParser.getColumn(line, index) - padding,
             // The text is found again only when the cut goes into it, as past markers
             text: index <= line.text ? padding + line.text - index : BlockParser.skip(content, BlockParser.SPACE),
             newline: line.newline,
@@ -2514,6 +2537,7 @@ class BlockParser {
                 content: content,
                 start: start,
                 padding: 0,
+                column: 0,
                 text: BlockParser.skip(content, BlockParser.SPACE),
                 newline: newline,
                 lazy: false,

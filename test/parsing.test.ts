@@ -6765,6 +6765,126 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'quote after a tab in nested quotes': {
+            input: '>>>> \t>',
+            output: {
+                type: 'quote',
+                source: '>>>> \t>',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>>> \t>',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '>> \t>',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '> \t>',
+                                        children: [
+                                            {
+                                                type: 'quote',
+                                                source: '\t>',
+                                                children: [
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'quote indented by a tab and spaces in nested quotes': {
+            input: '>>>\t  >',
+            output: {
+                type: 'quote',
+                source: '>>>\t  >',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>>\t  >',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '>\t  >',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '  >',
+                                        children: [
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'list item indented by spaces and a tab in a list item': {
+            input: '-\t\n  \t-',
+            output: {
+                type: 'unorderedList',
+                source: '-\t\n  \t-',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '-\t\n  \t-',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '\t-',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '\t-',
+                                        children: [
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'quotes after a tab in a list item in a quote': {
+            input: '>- >  \t>',
+            output: {
+                type: 'quote',
+                source: '>- >  \t>',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- >  \t>',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- >  \t>',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '>  \t>',
+                                        children: [
+                                            {
+                                                type: 'quote',
+                                                source: ' \t>',
+                                                children: [
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
         'a list item set far from its marker': {
             input: '-     Far',
             output: {
