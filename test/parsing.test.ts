@@ -6655,6 +6655,116 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'lazy line indented as a quote in a list item in a quote': {
+            input: '> - a\n    > ',
+            output: {
+                type: 'quote',
+                source: '> - a\n    > ',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- a\n    > ',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- a\n    > ',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a\n    >',
+                                        content: 'a\n>',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line indented as a rule in a list item in a quote': {
+            input: '> 1) b\n    ---',
+            output: {
+                type: 'quote',
+                source: '> 1) b\n    ---',
+                children: [
+                    {
+                        type: 'orderedList',
+                        source: '1) b\n    ---',
+                        start: 1,
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '1) b\n    ---',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'b\n    ---',
+                                        content: 'b\n---',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'unclosed fence in a list item before blank lines': {
+            input: '- ```\n\n\n',
+            output: {
+                type: 'unorderedList',
+                source: '- ```\n\n',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '- ```\n\n',
+                        children: [
+                            {
+                                type: 'codeBlock',
+                                source: '```\n\n',
+                                content: '\n',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'unclosed fence in a list item before blank lines and text': {
+            input: '- ```\n\n\nb',
+            output: {
+                type: 'fragment',
+                source: '- ```\n\n\nb',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- ```\n\n',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- ```\n\n',
+                                children: [
+                                    {
+                                        type: 'codeBlock',
+                                        source: '```\n\n',
+                                        content: '\n',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
         'a list item set far from its marker': {
             input: '-     Far',
             output: {

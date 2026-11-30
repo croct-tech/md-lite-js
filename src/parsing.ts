@@ -1985,12 +1985,14 @@ class BlockParser {
                 const next = this.findNextContent();
 
                 // Blank lines belong to the item when what follows is indented into it, like
-                // another paragraph of the item
-                if (next === null || !BlockParser.isIndented(this.lines[next], marker.offset)) {
+                // another paragraph of the item, or when they are code of a fence the item holds
+                const indented = next !== null && BlockParser.isIndented(this.lines[next], marker.offset);
+
+                if (flow.fence === null && !indented) {
                     return;
                 }
 
-                for (; this.index < next; this.advance()) {
+                for (const end = next ?? this.lines.length; this.index < end; this.advance()) {
                     const blank = BlockParser.cut(this.current, this.current.content.length);
 
                     lines.push(blank);
@@ -2107,6 +2109,11 @@ class BlockParser {
     private static classify(line: Line): Block {
         if (BlockParser.isBlankLine(line)) {
             return {type: 'blank'};
+        }
+
+        // A lazy line is text of the paragraph it continues, whatever it holds
+        if (line.lazy) {
+            return {type: 'text'};
         }
 
         const {content} = line;
