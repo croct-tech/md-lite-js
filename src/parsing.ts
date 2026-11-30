@@ -56,6 +56,15 @@ type SourceMap = {
     positions: number[],
 };
 
+/**
+ * Where the nodes of a text end, by the position they start at, and where three asterisks open
+ * an italic with a bold in it, rather than a bold with an italic in it.
+ */
+type NodeBounds = {
+    ends: Map<number, number>,
+    italics: Set<number>,
+};
+
 class MarkdownParser {
     private readonly chars: string[];
 
@@ -65,6 +74,11 @@ class MarkdownParser {
      * Where each node ends, by the position it starts at.
      */
     private readonly ends: Map<number, number>;
+
+    /**
+     * Where three asterisks open an italic with a bold in it, rather than a bold with an italic in it.
+     */
+    private readonly italics: Set<number>;
 
     private index = 0;
 
@@ -92,10 +106,19 @@ class MarkdownParser {
      */
     private static readonly SPECIAL_CHARS = '*_~`![])"\\\r\n';
 
+    /**
+     * The punctuation that tells whether a delimiter may open or close an emphasis.
+     */
+    private static readonly PUNCTUATION = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
+
     private constructor(input: string, map: SourceMap | null) {
         this.chars = [...input];
         this.map = map ?? MarkdownParser.createSourceMap(input, this.chars);
-        this.ends = MarkdownParser.findEnds(this.chars);
+
+        const {ends, italics} = MarkdownParser.findEnds(this.chars);
+
+        this.ends = ends;
+        this.italics = italics;
     }
 
     /**
@@ -108,7 +131,10 @@ class MarkdownParser {
         return new MarkdownParser(input, map).parseNext();
     }
 
-    private parseNext(end: string = ''): MarkdownNode {
+    /**
+     * Parses what comes next, up to the given text that ends it, or the given position.
+     */
+    private parseNext(end: string = '', stop: number = -1): MarkdownNode {
         const root: MarkdownNode<'fragment'> = {
             type: 'fragment',
             children: [],
@@ -142,7 +168,10 @@ class MarkdownParser {
                 continue;
             }
 
-            if (end !== '' && (this.matches(end) || this.matches(...MarkdownParser.NEWLINE))) {
+            if (
+                this.index === stop
+                || (end !== '' && (this.matches(end) || this.matches(...MarkdownParser.NEWLINE)))
+            ) {
                 break;
             }
 
@@ -274,7 +303,7 @@ class MarkdownParser {
         if (this.depth < MAX_NESTING) {
             this.depth++;
 
-            node = this.parseNode(source);
+            node = this.parseNode(source, end);
 
             this.depth--;
         }
@@ -285,21 +314,24 @@ class MarkdownParser {
     }
 
     /**
-     * Parses the node at the current position, which is known to end, with the given source.
+     * Parses the node at the current position, which is known to end at the given position, with
+     * the given source.
      */
-    private parseNode(source: string): MarkdownNode {
+    private parseNode(source: string, end: number): MarkdownNode {
         const char = this.current;
 
         switch (char) {
             case '*':
             case '_': {
-                const delimiter = this.matches('**') ? '**' : char;
+                const delimiter = this.matches('**') && !this.italics.has(this.index) ? '**' : char;
 
                 this.advance(delimiter.length);
 
                 return {
                     type: delimiter.length === 1 ? 'italic' : 'bold',
-                    children: this.parseNext(delimiter),
+                    // An emphasis may hold one that opens with what would close it, like a bold
+                    // in an italic, so it is read up to where it was found to close
+                    children: this.parseNext('', end - delimiter.length),
                     source: source,
                 };
             }
@@ -471,7 +503,7 @@ class MarkdownParser {
      * delimiters, like `[[[`, from being read over and over, and the parser from trying nodes
      * that never end.
      */
-    private static findEnds(chars: string[]): Map<number, number> {
+    private static findEnds(chars: string[]): NodeBounds {
         const {length} = chars;
 
         // Reading stops and nodes start only at special characters, so each position has the slot
@@ -514,6 +546,18 @@ class MarkdownParser {
             matches(index, substring) ? index + substring.length : -1
         );
 
+        const italics = new Set<number>();
+
+        // What follows the run of asterisks each slot is in, which tells whether the run may open
+        // or close an emphasis, as the spec reads the run as a whole
+        const followers = new Array<string | undefined>(positions.length);
+        const findFollower = (index: number): string | undefined => followers[slots[index]];
+
+        // Whether a bold that an italic holds, rather than ends, opens at the position being read,
+        // and the last position one opened at
+        let bold = false;
+        let lastBold = -1;
+
         const findEnd = (index: number): number => {
             const char = chars[index];
 
@@ -521,8 +565,45 @@ class MarkdownParser {
                 case '*':
                 case '_': {
                     const delimiter = matches(index, '**') ? '**' : char;
+                    const end = close(findNodeStop(delimiter, index + delimiter.length), delimiter);
 
-                    return close(findNodeStop(delimiter, index + delimiter.length), delimiter);
+                    if (end >= 0) {
+                        const previous = chars[index - 1];
+
+                        // Asterisks that may close an italic do, unless they are the rest of the
+                        // three that open it, so only a bold that may open and not close is held,
+                        // and one that holds something, as an empty one is no emphasis
+                        bold = delimiter !== char
+                            && end - index > 4
+                            && (
+                                previous === '*'
+                                || (
+                                    MarkdownParser.opens(previous, findFollower(index))
+                                    && !MarkdownParser.closes(previous, findFollower(index))
+                                )
+                            )
+                            && MarkdownParser.closes(chars[end - 3], findFollower(end - 2));
+
+                        return end;
+                    }
+
+                    // Three asterisks that don't open a bold with an italic in it open an italic
+                    // with a bold in it, when the last two open one
+                    if (delimiter === char || lastBold !== index + 1) {
+                        return -1;
+                    }
+
+                    const stop = findNodeStop(char, index + 1);
+                    const italic = MarkdownParser.opens(chars[index - 1], findFollower(index))
+                        && MarkdownParser.closes(chars[stop - 1], findFollower(stop))
+                        ? close(stop, char)
+                        : -1;
+
+                    if (italic >= 0) {
+                        italics.add(index);
+                    }
+
+                    return italic;
                 }
 
                 case '~':
@@ -591,10 +672,20 @@ class MarkdownParser {
                 }
             }
 
+            if (char === '*') {
+                followers[slot] = chars[index + 1] === '*' ? findFollower(index + 1) : chars[index + 1];
+            }
+
+            bold = false;
+
             const end = findEnd(index);
 
             if (end >= 0) {
                 ends.set(index, end);
+            }
+
+            if (bold) {
+                lastBold = index;
             }
 
             for (const ending of MarkdownParser.NODE_ENDINGS) {
@@ -602,7 +693,8 @@ class MarkdownParser {
 
                 if (escaped) {
                     stops[slot] = stops[slots[index + 2]];
-                } else if (newline || matches(index, ending)) {
+                } else if (newline || (matches(index, ending) && (ending !== '*' || !bold))) {
+                    // A bold that opens where an italic would end is read in the italic
                     stops[slot] = index;
                 } else {
                     // A node is read as a whole, so what ends it can't end what holds it
@@ -611,7 +703,50 @@ class MarkdownParser {
             }
         }
 
-        return ends;
+        return {
+            ends: ends,
+            italics: italics,
+        };
+    }
+
+    /**
+     * Tells whether a delimiter between the given characters may open an emphasis, as the spec
+     * reads it: it isn't followed by whitespace, nor by punctuation unless it follows some.
+     */
+    private static opens(previous: string | undefined, next: string | undefined): boolean {
+        return !MarkdownParser.isBlank(next)
+            && (
+                !MarkdownParser.isPunctuation(next)
+                || MarkdownParser.isBlank(previous)
+                || MarkdownParser.isPunctuation(previous)
+            );
+    }
+
+    /**
+     * Tells whether a delimiter between the given characters may close an emphasis, as the spec
+     * reads it: it doesn't follow whitespace, nor punctuation unless some follows it.
+     */
+    private static closes(previous: string | undefined, next: string | undefined): boolean {
+        return !MarkdownParser.isBlank(previous)
+            && (
+                !MarkdownParser.isPunctuation(previous)
+                || MarkdownParser.isBlank(next)
+                || MarkdownParser.isPunctuation(next)
+            );
+    }
+
+    /**
+     * Tells whether the given character is whitespace, or none, like past either end of the text.
+     */
+    private static isBlank(char: string | undefined): boolean {
+        return char === undefined || char === ' ' || char.trim() === '';
+    }
+
+    /**
+     * Tells whether the given character is ASCII punctuation, like a period or an asterisk.
+     */
+    private static isPunctuation(char: string | undefined): boolean {
+        return char !== undefined && MarkdownParser.PUNCTUATION.has(char);
     }
 
     private static matchesAt(chars: string[], index: number, substring: string): boolean {

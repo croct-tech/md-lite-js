@@ -624,6 +624,690 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'bold in italic': {
+            input: 'Hello, *a **b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold ending italic': {
+            input: 'Hello, *a **b***!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b***!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b***',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b**',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold starting italic': {
+            input: 'Hello, ***a** b*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ***a** b*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '***a** b*',
+                        children: {
+                            type: 'fragment',
+                            source: '**a** b',
+                            children: [
+                                {
+                                    type: 'bold',
+                                    source: '**a**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'a',
+                                        content: 'a',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' b',
+                                    content: ' b',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold after punctuation in italic': {
+            input: 'Hello, *a.**b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a.**b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a.**b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a.**b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a.',
+                                    content: 'a.',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold before punctuation in italic': {
+            input: 'Hello, *a **.b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **.b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **.b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **.b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**.b**',
+                                    children: {
+                                        type: 'text',
+                                        source: '.b',
+                                        content: '.b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold ending in punctuation in italic': {
+            input: 'Hello, *a **b.** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b.** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b.** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b.** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b.**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b.',
+                                        content: 'b.',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold closing before punctuation in italic': {
+            input: 'Hello, *a **b?**~ c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b?**~ c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b?**~ c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b?**~ c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b?**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b?',
+                                        content: 'b?',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: '~ c',
+                                    content: '~ c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold after a tab in italic': {
+            input: 'Hello, *a\t**b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a\t**b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a\t**b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a\t**b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a\t',
+                                    content: 'a\t',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold that may end italic': {
+            input: 'Hello, *a**b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a**b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a*',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '*b*',
+                        children: {
+                            type: 'text',
+                            source: 'b',
+                            content: 'b',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '* c*',
+                        children: {
+                            type: 'text',
+                            source: ' c',
+                            content: ' c',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold between punctuation that may end italic': {
+            input: 'Hello, *a.**.b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a.**.b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a.*',
+                        children: {
+                            type: 'text',
+                            source: 'a.',
+                            content: 'a.',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '*.b*',
+                        children: {
+                            type: 'text',
+                            source: '.b',
+                            content: '.b',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '* c*',
+                        children: {
+                            type: 'text',
+                            source: ' c',
+                            content: ' c',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold opening before whitespace in italic': {
+            input: 'Hello, *a ** b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a ** b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a *',
+                        children: {
+                            type: 'text',
+                            source: 'a ',
+                            content: 'a ',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '* b*',
+                        children: {
+                            type: 'text',
+                            source: ' b',
+                            content: ' b',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '* c*',
+                        children: {
+                            type: 'text',
+                            source: ' c',
+                            content: ' c',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold closing after whitespace in italic': {
+            input: 'Hello, *a **b ** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b ** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a *',
+                        children: {
+                            type: 'text',
+                            source: 'a ',
+                            content: 'a ',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '*b *',
+                        children: {
+                            type: 'text',
+                            source: 'b ',
+                            content: 'b ',
+                        },
+                    },
+                    {
+                        type: 'italic',
+                        source: '* c*',
+                        children: {
+                            type: 'text',
+                            source: ' c',
+                            content: ' c',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'empty bold in italic': {
+            input: 'Hello, *a ****b*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a ****b*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a *',
+                        children: {
+                            type: 'text',
+                            source: 'a ',
+                            content: 'a ',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '**',
+                        content: '**',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*b*',
+                        children: {
+                            type: 'text',
+                            source: 'b',
+                            content: 'b',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold starting italic before whitespace': {
+            input: 'Hello, *** a** b*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *** a** b*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, *',
+                        content: 'Hello, *',
+                    },
+                    {
+                        type: 'bold',
+                        source: '** a**',
+                        children: {
+                            type: 'text',
+                            source: ' a',
+                            content: ' a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: ' b*!',
+                        content: ' b*!',
+                    },
+                ],
+            },
+        },
+        'bold starting italic closing after whitespace': {
+            input: 'Hello, ***a** b *!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ***a** b *!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, *',
+                        content: 'Hello, *',
+                    },
+                    {
+                        type: 'bold',
+                        source: '**a**',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: ' b *!',
+                        content: ' b *!',
+                    },
+                ],
+            },
+        },
+        'bold starting italic closing between punctuation and text': {
+            input: 'Hello, ***a**.*b!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ***a**.*b!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, *',
+                        content: 'Hello, *',
+                    },
+                    {
+                        type: 'bold',
+                        source: '**a**',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '.*b!',
+                        content: '.*b!',
+                    },
+                ],
+            },
+        },
         strike: {
             input: 'Hello, ~~world~~!',
             output: {
