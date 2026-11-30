@@ -1063,7 +1063,17 @@ type Line = {
      */
     text: number,
 
+    /**
+     * The line ending the line ends with, which is empty for the last line.
+     */
     newline: string,
+
+    /**
+     * Whether the line continues a paragraph without the markers or indentation of what holds it.
+     *
+     * Such a line is text of the paragraph, so it never underlines the paragraph as a heading.
+     */
+    lazy: boolean,
 };
 
 type ListMarker = {
@@ -1127,7 +1137,21 @@ type Block =
  * This tells whether a line without the block's markers continues it.
  */
 type Flow = {
+    /**
+     * Whether a paragraph is open, which a line without the block's markers may continue.
+     */
     readonly paragraph: boolean,
+
+    /**
+     * How many quotes or items the open paragraph is held by, past the block's own markers.
+     *
+     * A line with fewer quote markers continues the paragraph lazily, so it can't underline it.
+     */
+    readonly depth: number,
+
+    /**
+     * The fence of the code block that is open, or null for none.
+     */
     readonly fence: Fence | null,
 };
 
@@ -1556,6 +1580,7 @@ class BlockParser {
      */
     private static readonly START: Flow = {
         paragraph: false,
+        depth: 0,
         fence: null,
     };
 
@@ -1747,7 +1772,7 @@ class BlockParser {
      * Parses the paragraph ending the text as a heading, if the current line underlines it.
      */
     private parseUnderlinedHeading(text: Line[]): MarkdownNode<'heading'> | null {
-        const level = BlockParser.readUnderline(this.current.content);
+        const level = BlockParser.readUnderline(this.current);
 
         if (level === null) {
             return null;
@@ -1785,7 +1810,7 @@ class BlockParser {
                 break;
             }
 
-            const line = block.type === 'quote' ? block.content : this.current;
+            const line = block.type === 'quote' ? block.content : {...this.current, lazy: true};
 
             lines.push(line);
 
@@ -1938,9 +1963,11 @@ class BlockParser {
                 return;
             }
 
-            lines.push(content ?? line);
+            const itemLine = content ?? {...line, lazy: true};
 
-            flow = BlockParser.follow(flow, content ?? line);
+            lines.push(itemLine);
+
+            flow = BlockParser.follow(flow, itemLine);
 
             this.advance();
         }
@@ -2166,11 +2193,12 @@ class BlockParser {
     /**
      * Returns the level of the heading the line underlines, or null when it is not an underline.
      */
-    private static readUnderline(content: string): number | null {
+    private static readUnderline(line: Line): number | null {
+        const {content} = line;
         const index = BlockParser.skipIndentation(content);
         const char = content[index];
 
-        if (char !== '=' && char !== '-') {
+        if (line.lazy || (char !== '=' && char !== '-')) {
             return null;
         }
 
@@ -2206,43 +2234,45 @@ class BlockParser {
 
     /**
      * Returns how the lines of a block end once the given line is added to them.
+     *
+     * What the markers of quotes and items hold is read as the start of a block, at any depth.
      */
     private static follow(flow: Flow, line: Line): Flow {
         if (flow.fence !== null) {
             return BlockParser.closes(line, flow.fence) ? BlockParser.START : flow;
         }
 
-        const block = BlockParser.classify(line);
+        let content = line;
+        let block = BlockParser.classify(line);
+        let depth = 0;
+        let item = false;
 
-        switch (block.type) {
-            case 'text':
-                return {
-                    // An underlined paragraph becomes a heading, which ends it
-                    paragraph: !flow.paragraph || BlockParser.readUnderline(line.content) === null,
-                    fence: null,
-                };
-
-            case 'fence':
-                return {
-                    paragraph: false,
-                    fence: block.fence,
-                };
-
-            case 'quote':
-                return {
-                    paragraph: !BlockParser.isBlankLine(block.content),
-                    fence: null,
-                };
-
-            case 'item':
-                return {
-                    paragraph: block.marker.content.content !== '',
-                    fence: null,
-                };
-
-            default:
-                return BlockParser.START;
+        while (block.type === 'quote' || block.type === 'item') {
+            item = item || block.type === 'item';
+            content = block.type === 'quote' ? block.content : block.marker.content;
+            block = BlockParser.classify(content);
+            depth++;
         }
+
+        if (block.type === 'fence' && depth === 0) {
+            return {
+                paragraph: false,
+                depth: 0,
+                fence: block.fence,
+            };
+        }
+
+        // A line continues the open paragraph unless it starts an item or a quote within it
+        const continued = flow.paragraph && !item && depth <= flow.depth;
+
+        return {
+            // An underlined paragraph becomes a heading, which ends it, unless the line continues it
+            // lazily
+            paragraph: block.type === 'text'
+                && (!continued || depth < flow.depth || BlockParser.readUnderline(content) === null),
+            depth: continued ? flow.depth : depth,
+            fence: null,
+        };
     }
 
     private static isBlankLine(line: Line): boolean {
@@ -2362,6 +2392,7 @@ class BlockParser {
             // The text is found again only when the cut goes into it, as past markers
             text: index <= line.text ? padding + line.text - index : BlockParser.skip(content, BlockParser.SPACE),
             newline: line.newline,
+            lazy: line.lazy,
         };
     }
 
@@ -2388,6 +2419,7 @@ class BlockParser {
                 padding: 0,
                 text: BlockParser.skip(content, BlockParser.SPACE),
                 newline: newline,
+                lazy: false,
             });
 
             start = end + newline.length;
