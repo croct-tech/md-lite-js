@@ -6197,7 +6197,7 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
-        'heading in a list item in a quote before text': {
+        'lazy line that would underline a list item in a quote': {
             input: '>- a\n>  --\nb',
             output: {
                 type: 'quote',
@@ -6216,6 +6216,273 @@ describe('A Markdown parser function', () => {
                                         source: 'a\n>  --\nb',
                                         content: 'a\n--\nb',
                                     },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in a list item in a quote before text': {
+            input: '> - a\n>   --\nc',
+            output: {
+                type: 'fragment',
+                source: '> - a\n>   --\nc',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - a\n>   --',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- a\n>   --',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- a\n>   --',
+                                        children: [
+                                            {
+                                                type: 'heading',
+                                                source: 'a\n>   --',
+                                                level: 2,
+                                                children: {
+                                                    type: 'text',
+                                                    source: 'a',
+                                                    content: 'a',
+                                                },
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in an ordered list item in a quote before text': {
+            input: '> 1. a\n>    ==\nc',
+            output: {
+                type: 'fragment',
+                source: '> 1. a\n>    ==\nc',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> 1. a\n>    ==',
+                        children: [
+                            {
+                                type: 'orderedList',
+                                source: '1. a\n>    ==',
+                                start: 1,
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '1. a\n>    ==',
+                                        children: [
+                                            {
+                                                type: 'heading',
+                                                source: 'a\n>    ==',
+                                                level: 1,
+                                                children: {
+                                                    type: 'text',
+                                                    source: 'a',
+                                                    content: 'a',
+                                                },
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in a quote in a list item in a quote before text': {
+            input: '> - > a\n>   > --\nc',
+            output: {
+                type: 'fragment',
+                source: '> - > a\n>   > --\nc',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - > a\n>   > --',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- > a\n>   > --',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- > a\n>   > --',
+                                        children: [
+                                            {
+                                                type: 'quote',
+                                                source: '> a\n>   > --',
+                                                children: [
+                                                    {
+                                                        type: 'heading',
+                                                        source: 'a\n>   > --',
+                                                        level: 2,
+                                                        children: {
+                                                            type: 'text',
+                                                            source: 'a',
+                                                            content: 'a',
+                                                        },
+                                                    },
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy lines of a quote in a list item in a quote': {
+            input: '> - > a\n>   --\nc',
+            output: {
+                type: 'quote',
+                source: '> - > a\n>   --\nc',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- > a\n>   --\nc',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- > a\n>   --\nc',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '> a\n>   --\nc',
+                                        children: [
+                                            {
+                                                type: 'paragraph',
+                                                source: 'a\n>   --\nc',
+                                                children: [
+                                                    {
+                                                        type: 'text',
+                                                        source: 'a\n>   --\nc',
+                                                        content: 'a\n--\nc',
+                                                    },
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'empty list item continuing the paragraph of a quote': {
+            input: '>->\n>*\na',
+            output: {
+                type: 'quote',
+                source: '>->\n>*\na',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '->\n>*\na',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '->\n>*\na',
+                                content: '->\n*\na',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'list item counting from 2 continuing the paragraph of a quote': {
+            input: '>a\n>2. b\nc',
+            output: {
+                type: 'quote',
+                source: '>a\n>2. b\nc',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a\n>2. b\nc',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n>2. b\nc',
+                                content: 'a\n2. b\nc',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'empty list item after a lazy line of a quote': {
+            input: '> a\n*',
+            output: {
+                type: 'fragment',
+                source: '> a\n*',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> a',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'a',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a',
+                                        content: 'a',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'unorderedList',
+                        source: '*',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '*',
+                                children: [
                                 ],
                             },
                         ],

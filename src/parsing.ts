@@ -1152,11 +1152,12 @@ type Flow = {
     readonly paragraph: boolean,
 
     /**
-     * How many quotes or items the open paragraph is held by, past the block's own markers.
+     * The quotes and items that hold the open paragraph, from the outermost.
      *
-     * A line with fewer quote markers continues the paragraph lazily, so it can't underline it.
+     * Each quote is null and each item is its marker. A line continues those its markers or
+     * indentation reach, and continues the paragraph lazily past them, so it can't underline it.
      */
-    readonly depth: number,
+    readonly containers: ReadonlyArray<ListMarker | null>,
 
     /**
      * The fence of the code block that is open, or null for none.
@@ -1589,7 +1590,7 @@ class BlockParser {
      */
     private static readonly START: Flow = {
         paragraph: false,
-        depth: 0,
+        containers: [],
         fence: null,
     };
 
@@ -1901,9 +1902,7 @@ class BlockParser {
     }
 
     private parseList(first: ListMarker, interrupting: boolean): MarkdownNode | null {
-        // A list only interrupts a paragraph where it can't be read as text, so neither when its
-        // item is empty nor when it counts from another number than 1
-        if (interrupting && (first.content.content === '' || (first.start ?? 1) !== 1)) {
+        if (interrupting && !BlockParser.interrupts(first)) {
             return null;
         }
 
@@ -2282,7 +2281,8 @@ class BlockParser {
     /**
      * Returns how the lines of a block end once the given line is added to them.
      *
-     * What the markers of quotes and items hold is read as the start of a block, at any depth.
+     * The line is read through the quotes and items holding the open paragraph that its markers or
+     * indentation reach, and what it holds past them, at any depth.
      */
     private static follow(flow: Flow, line: Line): Flow {
         if (flow.fence !== null) {
@@ -2290,39 +2290,77 @@ class BlockParser {
         }
 
         let content = line;
-        let block = BlockParser.classify(line);
-        let depth = 0;
-        let item = false;
+        let reached = 0;
 
-        while (block.type === 'quote' || block.type === 'item') {
-            item = item || block.type === 'item';
-            content = block.type === 'quote' ? block.content : block.marker.content;
-            block = BlockParser.classify(content);
-            depth++;
+        // The line goes into the quotes and items holding the open paragraph that its markers or
+        // indentation reach
+        for (const container of flow.paragraph ? flow.containers : []) {
+            if (container === null) {
+                const quote = BlockParser.classify(content);
+
+                if (quote.type !== 'quote') {
+                    break;
+                }
+
+                content = quote.content;
+            } else if (BlockParser.isIndented(content, container.offset)) {
+                content = BlockParser.dedent(content, container.offset);
+            } else {
+                break;
+            }
+
+            reached++;
         }
 
-        if (block.type === 'fence' && depth === 0) {
+        const containers = flow.containers.slice(0, reached);
+
+        let block = BlockParser.classify(content);
+
+        // A list that can't interrupt the paragraph the line reaches is text of it
+        const open = flow.paragraph && reached === flow.containers.length;
+
+        if (open && block.type === 'item' && !BlockParser.interrupts(block.marker)) {
+            block = {type: 'text'};
+        }
+
+        while (block.type === 'quote' || block.type === 'item') {
+            containers.push(block.type === 'quote' ? null : block.marker);
+            content = block.type === 'quote' ? block.content : block.marker.content;
+            block = BlockParser.classify(content);
+        }
+
+        if (block.type === 'fence' && containers.length === 0) {
             return {
                 paragraph: false,
-                depth: 0,
+                containers: containers,
                 fence: block.fence,
             };
         }
 
-        // A line continues the open paragraph unless it starts an item or a quote within it
-        const continued = flow.paragraph && !item && depth <= flow.depth;
+        // A line that starts no quote or item continues the open paragraph
+        const continued = flow.paragraph && containers.length === reached;
 
         return {
             // An underlined paragraph becomes a heading, which ends it, unless the line continues it
             // lazily, and text indented as code starts no paragraph
             paragraph: block.type === 'text' && (
                 continued
-                    ? depth < flow.depth || BlockParser.readUnderline(content) === null
+                    ? reached < flow.containers.length || BlockParser.readUnderline(content) === null
                     : !BlockParser.isIndented(content, BlockParser.TAB_SIZE)
             ),
-            depth: continued ? flow.depth : depth,
+            containers: continued ? flow.containers : containers,
             fence: null,
         };
+    }
+
+    /**
+     * Tells whether a list starting with the given item may interrupt a paragraph.
+     *
+     * It may only where it can't be read as text, so neither when the item is empty nor when it
+     * counts from another number than 1.
+     */
+    private static interrupts(marker: ListMarker): boolean {
+        return marker.content.content !== '' && (marker.start ?? 1) === 1;
     }
 
     private static isBlankLine(line: Line): boolean {
