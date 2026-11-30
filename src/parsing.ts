@@ -45,7 +45,7 @@ export function unescape(input: string): string {
 }
 
 /**
- * The ASCII punctuation, which a backslash escapes, and which tells how delimiters of emphasis flank.
+ * The ASCII punctuation, which a backslash escapes.
  */
 const PUNCTUATION = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
 
@@ -1149,6 +1149,16 @@ type Container = {
  */
 class InlineSequence {
     /**
+     * The Unicode punctuation and symbols, which tell how runs of delimiters of emphasis flank.
+     */
+    private static readonly PUNCTUATION = /[\p{P}\p{S}]/u;
+
+    /**
+     * The Unicode punctuation, which tells how tildes flank, as GitHub leaves symbols out.
+     */
+    private static readonly TILDE_PUNCTUATION = /\p{P}/u;
+
+    /**
      * The characters of the text the content is read from.
      */
     private readonly chars: string[];
@@ -1212,12 +1222,12 @@ class InlineSequence {
     public pushRun(char: string, start: number, end: number): void {
         const before = char === '~' ? this.chars[start - 1] : this.findNeighbor(start - 1, -1);
         const after = char === '~' ? this.chars[end] : this.findNeighbor(end, 1);
-        const left = InlineSequence.flanks(before, after);
-        const right = InlineSequence.flanks(after, before);
+        const left = InlineSequence.flanks(before, after, char);
+        const right = InlineSequence.flanks(after, before, char);
 
         // An underscore opens and closes only at the edges of words
-        const opens = left && (char !== '_' || !right || isPunctuation(before));
-        const closes = right && (char !== '_' || !left || isPunctuation(after));
+        const opens = left && (char !== '_' || !right || InlineSequence.isPunctuation(before, char));
+        const closes = right && (char !== '_' || !left || InlineSequence.isPunctuation(after, char));
         const text = InlineSequence.createText(char.repeat(end - start), this.getSource(start, end));
         const part = this.append(text, start, end, 0);
 
@@ -1497,19 +1507,33 @@ class InlineSequence {
     }
 
     /**
-     * Tells whether a run of delimiters between the given characters flanks what comes after it.
+     * Tells whether a run of the given delimiter between the given characters flanks what follows it.
      *
      * As the spec reads it, the run isn't followed by whitespace, nor by punctuation unless it
      * follows whitespace or punctuation. A run flanks what comes before it when, swapping them, it
      * flanks what comes after it.
      */
-    private static flanks(before: string | undefined, after: string | undefined): boolean {
+    private static flanks(before: string | undefined, after: string | undefined, delimiter: string): boolean {
         return !InlineSequence.isBlank(after)
             && (
-                !isPunctuation(after)
+                !InlineSequence.isPunctuation(after, delimiter)
                 || InlineSequence.isBlank(before)
-                || isPunctuation(before)
+                || InlineSequence.isPunctuation(before, delimiter)
             );
+    }
+
+    /**
+     * Tells whether the given character is punctuation, as runs of the given delimiter are read.
+     *
+     * Past ASCII, the spec counts Unicode punctuation and symbols, while GitHub counts only
+     * punctuation for tildes.
+     */
+    private static isPunctuation(char: string | undefined, delimiter: string): boolean {
+        if (char === undefined || char < '\x80') {
+            return isPunctuation(char);
+        }
+
+        return (delimiter === '~' ? InlineSequence.TILDE_PUNCTUATION : InlineSequence.PUNCTUATION).test(char);
     }
 
     /**

@@ -4311,6 +4311,172 @@ describe('A Markdown parser function', () => {
                 content: '<a(b@c.d>',
             },
         },
+        'italic between curly quotes': {
+            input: '“_hello_”',
+            output: {
+                type: 'fragment',
+                source: '“_hello_”',
+                children: [
+                    {
+                        type: 'text',
+                        source: '“',
+                        content: '“',
+                    },
+                    {
+                        type: 'italic',
+                        source: '_hello_',
+                        children: {
+                            type: 'text',
+                            source: 'hello',
+                            content: 'hello',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '”',
+                        content: '”',
+                    },
+                ],
+            },
+        },
+        'italic before a dash': {
+            input: '_a_—',
+            output: {
+                type: 'fragment',
+                source: '_a_—',
+                children: [
+                    {
+                        type: 'italic',
+                        source: '_a_',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                ],
+            },
+        },
+        'italic after a dash': {
+            input: '—_a_',
+            output: {
+                type: 'fragment',
+                source: '—_a_',
+                children: [
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                    {
+                        type: 'italic',
+                        source: '_a_',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                ],
+            },
+        },
+        'underscores between symbols in a word': {
+            input: 'a_€_b',
+            output: {
+                type: 'text',
+                source: 'a_€_b',
+                content: 'a_€_b',
+            },
+        },
+        'italic between guillemets': {
+            input: '«*a*»',
+            output: {
+                type: 'fragment',
+                source: '«*a*»',
+                children: [
+                    {
+                        type: 'text',
+                        source: '«',
+                        content: '«',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a*',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '»',
+                        content: '»',
+                    },
+                ],
+            },
+        },
+        'strikethrough of a symbol between letters': {
+            input: 'a~€~b',
+            output: {
+                type: 'fragment',
+                source: 'a~€~b',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'a',
+                        content: 'a',
+                    },
+                    {
+                        type: 'strike',
+                        source: '~€~',
+                        children: {
+                            type: 'text',
+                            source: '€',
+                            content: '€',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: 'b',
+                        content: 'b',
+                    },
+                ],
+            },
+        },
+        'strikethrough between dashes': {
+            input: '—~a~—',
+            output: {
+                type: 'fragment',
+                source: '—~a~—',
+                children: [
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                    {
+                        type: 'strike',
+                        source: '~a~',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                ],
+            },
+        },
         'image with formatted text': {
             input: 'Hello, ![**world**](image.png)!',
             output: {
