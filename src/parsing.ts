@@ -57,12 +57,24 @@ type SourceMap = {
 };
 
 /**
- * A part of the inline content, in the order of the text, as emphases take the place of the parts
- * they hold.
+ * A part of the inline content of a paragraph or of the text of a link.
+ *
+ * The parts are linked in the order of the text, as emphases take the place of the parts they hold.
  */
 type Part = {
+    /**
+     * The node the part holds, which is text for a run of delimiters of emphasis.
+     */
     node: MarkdownNode,
+
+    /**
+     * Where the part starts in what is read.
+     */
     start: number,
+
+    /**
+     * Where the part ends in what is read, past its last character.
+     */
     end: number,
 
     /**
@@ -84,6 +96,10 @@ type Run = {
      * The part that holds the run, which is text but for its delimiters matched.
      */
     part: number,
+
+    /**
+     * The delimiter the run is made of, an asterisk, an underscore or a tilde.
+     */
     char: string,
 
     /**
@@ -96,13 +112,24 @@ type Run = {
      */
     length: number,
 
+    /**
+     * Whether the run may open an emphasis.
+     */
     opens: boolean,
+
+    /**
+     * Whether the run may close an emphasis.
+     */
     closes: boolean,
 
     /**
-     * The runs before and after it that may still match, or -1 for none.
+     * The run before it that may still match, or -1 for none.
      */
     previous: number,
+
+    /**
+     * The run after it that may still match, or -1 for none.
+     */
     next: number,
 };
 
@@ -764,8 +791,14 @@ class InlineSequence {
      */
     private static readonly PUNCTUATION = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
 
+    /**
+     * The characters of the text the content is read from.
+     */
     private readonly chars: string[];
 
+    /**
+     * Returns the Markdown between the given positions, as the text was read from it.
+     */
     private readonly getSource: (start: number, end: number) => string;
 
     /**
@@ -773,8 +806,14 @@ class InlineSequence {
      */
     private readonly room: number;
 
+    /**
+     * The parts of the content, by the order they are read.
+     */
     private readonly parts: Part[] = [];
 
+    /**
+     * The runs that may open or close an emphasis, by the order they are read.
+     */
     private readonly runs: Run[] = [];
 
     /**
@@ -1066,8 +1105,9 @@ class InlineSequence {
     }
 
     /**
-     * Returns the emphasis the given delimiters make: a strikethrough for tildes, and a bold or an
-     * italic for two or one of the others.
+     * Returns the emphasis the given delimiters make.
+     *
+     * Tildes make a strikethrough, and the others a bold for two delimiters, or an italic for one.
      */
     private static createEmphasis(char: string, used: number, content: MarkdownNode, source: string): MarkdownNode {
         if (char === '~') {
@@ -1100,11 +1140,11 @@ class InlineSequence {
     }
 
     /**
-     * Tells whether a run of delimiters between the given characters flanks what comes after it,
-     * as the spec reads it: it isn't followed by whitespace, nor by punctuation unless it follows
-     * whitespace or punctuation.
+     * Tells whether a run of delimiters between the given characters flanks what comes after it.
      *
-     * A run flanks what comes before it when, swapping them, it flanks what comes after it.
+     * As the spec reads it, the run isn't followed by whitespace, nor by punctuation unless it
+     * follows whitespace or punctuation. A run flanks what comes before it when, swapping them, it
+     * flanks what comes after it.
      */
     private static flanks(before: string | undefined, after: string | undefined): boolean {
         return !InlineSequence.isBlank(after)
