@@ -3763,6 +3763,554 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'autolink to a URI': {
+            input: 'Visit <https://croct.com>!',
+            output: {
+                type: 'fragment',
+                source: 'Visit <https://croct.com>!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Visit ',
+                        content: 'Visit ',
+                    },
+                    {
+                        type: 'link',
+                        source: '<https://croct.com>',
+                        href: 'https://croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'https://croct.com',
+                            content: 'https://croct.com',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'autolink to an email address': {
+            input: 'Write to <hello@croct.com>!',
+            output: {
+                type: 'fragment',
+                source: 'Write to <hello@croct.com>!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Write to ',
+                        content: 'Write to ',
+                    },
+                    {
+                        type: 'link',
+                        source: '<hello@croct.com>',
+                        href: 'mailto:hello@croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'hello@croct.com',
+                            content: 'hello@croct.com',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'autolink with the mailto scheme': {
+            input: '<mailto:hello@croct.com>',
+            output: {
+                type: 'link',
+                source: '<mailto:hello@croct.com>',
+                href: 'mailto:hello@croct.com',
+                children: {
+                    type: 'text',
+                    source: 'mailto:hello@croct.com',
+                    content: 'mailto:hello@croct.com',
+                },
+            },
+        },
+        'autolink with an uppercase scheme': {
+            input: '<HTTPS://CROCT.COM>',
+            output: {
+                type: 'link',
+                source: '<HTTPS://CROCT.COM>',
+                href: 'HTTPS://CROCT.COM',
+                children: {
+                    type: 'text',
+                    source: 'HTTPS://CROCT.COM',
+                    content: 'HTTPS://CROCT.COM',
+                },
+            },
+        },
+        'autolink with nothing after its scheme': {
+            input: '<ab:>',
+            output: {
+                type: 'link',
+                source: '<ab:>',
+                href: 'ab:',
+                children: {
+                    type: 'text',
+                    source: 'ab:',
+                    content: 'ab:',
+                },
+            },
+        },
+        'autolink with pluses, periods and hyphens in its scheme': {
+            input: '<a+b.c-d:x>',
+            output: {
+                type: 'link',
+                source: '<a+b.c-d:x>',
+                href: 'a+b.c-d:x',
+                children: {
+                    type: 'text',
+                    source: 'a+b.c-d:x',
+                    content: 'a+b.c-d:x',
+                },
+            },
+        },
+        'autolink with the longest scheme': {
+            input: '<abcdefghijklmnopqrstuvwxyzabcdef:x>',
+            output: {
+                type: 'link',
+                source: '<abcdefghijklmnopqrstuvwxyzabcdef:x>',
+                href: 'abcdefghijklmnopqrstuvwxyzabcdef:x',
+                children: {
+                    type: 'text',
+                    source: 'abcdefghijklmnopqrstuvwxyzabcdef:x',
+                    content: 'abcdefghijklmnopqrstuvwxyzabcdef:x',
+                },
+            },
+        },
+        'angle brackets with too long a scheme': {
+            input: '<abcdefghijklmnopqrstuvwxyzabcdefg:x>',
+            output: {
+                type: 'text',
+                source: '<abcdefghijklmnopqrstuvwxyzabcdefg:x>',
+                content: '<abcdefghijklmnopqrstuvwxyzabcdefg:x>',
+            },
+        },
+        'angle brackets with a scheme of one letter': {
+            input: '<a:b>',
+            output: {
+                type: 'text',
+                source: '<a:b>',
+                content: '<a:b>',
+            },
+        },
+        'angle brackets with a scheme starting with a digit': {
+            input: '<1a:x>',
+            output: {
+                type: 'text',
+                source: '<1a:x>',
+                content: '<1a:x>',
+            },
+        },
+        'angle brackets with a space in a URI': {
+            input: '<ab:c d>',
+            output: {
+                type: 'text',
+                source: '<ab:c d>',
+                content: '<ab:c d>',
+            },
+        },
+        'angle brackets with a line ending in a URI': {
+            input: '<https://a\nb>',
+            output: {
+                type: 'text',
+                source: '<https://a\nb>',
+                content: '<https://a\nb>',
+            },
+        },
+        'angle brackets with a control character in a URI': {
+            input: '<https://ab>',
+            output: {
+                type: 'text',
+                source: '<https://ab>',
+                content: '<https://ab>',
+            },
+        },
+        'angle brackets with an angle bracket in a URI': {
+            input: '<https://a<1>',
+            output: {
+                type: 'text',
+                source: '<https://a<1>',
+                content: '<https://a<1>',
+            },
+        },
+        'angle brackets left open': {
+            input: '<https://a',
+            output: {
+                type: 'text',
+                source: '<https://a',
+                content: '<https://a',
+            },
+        },
+        'autolink with a non-breaking space': {
+            input: '<https://a b>',
+            output: {
+                type: 'link',
+                source: '<https://a b>',
+                href: 'https://a b',
+                children: {
+                    type: 'text',
+                    source: 'https://a b',
+                    content: 'https://a b',
+                },
+            },
+        },
+        'autolink with a backslash': {
+            input: '<https://a\\*b>',
+            output: {
+                type: 'link',
+                source: '<https://a\\*b>',
+                href: 'https://a\\*b',
+                children: {
+                    type: 'text',
+                    source: 'https://a\\*b',
+                    content: 'https://a\\*b',
+                },
+            },
+        },
+        'autolink with a backslash before its closing bracket': {
+            input: '<https://a\\>b>',
+            output: {
+                type: 'fragment',
+                source: '<https://a\\>b>',
+                children: [
+                    {
+                        type: 'link',
+                        source: '<https://a\\>',
+                        href: 'https://a\\',
+                        children: {
+                            type: 'text',
+                            source: 'https://a\\',
+                            content: 'https://a\\',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: 'b>',
+                        content: 'b>',
+                    },
+                ],
+            },
+        },
+        'escaped autolink': {
+            input: '\\<https://a>',
+            output: {
+                type: 'text',
+                source: '\\<https://a>',
+                content: '<https://a>',
+            },
+        },
+        'autolink in angle brackets': {
+            input: '<<https://a>>',
+            output: {
+                type: 'fragment',
+                source: '<<https://a>>',
+                children: [
+                    {
+                        type: 'text',
+                        source: '<',
+                        content: '<',
+                    },
+                    {
+                        type: 'link',
+                        source: '<https://a>',
+                        href: 'https://a',
+                        children: {
+                            type: 'text',
+                            source: 'https://a',
+                            content: 'https://a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '>',
+                        content: '>',
+                    },
+                ],
+            },
+        },
+        'autolink with delimiters of emphasis': {
+            input: '*<https://a*b>*',
+            output: {
+                type: 'italic',
+                source: '*<https://a*b>*',
+                children: {
+                    type: 'link',
+                    source: '<https://a*b>',
+                    href: 'https://a*b',
+                    children: {
+                        type: 'text',
+                        source: 'https://a*b',
+                        content: 'https://a*b',
+                    },
+                },
+            },
+        },
+        'autolink in inline code': {
+            input: '`<https://a`>`',
+            output: {
+                type: 'fragment',
+                source: '`<https://a`>`',
+                children: [
+                    {
+                        type: 'code',
+                        source: '`<https://a`',
+                        content: '<https://a',
+                    },
+                    {
+                        type: 'text',
+                        source: '>`',
+                        content: '>`',
+                    },
+                ],
+            },
+        },
+        'inline code in an autolink': {
+            input: '<https://a`b>`',
+            output: {
+                type: 'fragment',
+                source: '<https://a`b>`',
+                children: [
+                    {
+                        type: 'link',
+                        source: '<https://a`b>',
+                        href: 'https://a`b',
+                        children: {
+                            type: 'text',
+                            source: 'https://a`b',
+                            content: 'https://a`b',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '`',
+                        content: '`',
+                    },
+                ],
+            },
+        },
+        'autolink in a link': {
+            input: '[a <https://b> c](d)',
+            output: {
+                type: 'link',
+                source: '[a <https://b> c](d)',
+                href: 'd',
+                children: {
+                    type: 'fragment',
+                    source: 'a <https://b> c',
+                    children: [
+                        {
+                            type: 'text',
+                            source: 'a ',
+                            content: 'a ',
+                        },
+                        {
+                            type: 'link',
+                            source: '<https://b>',
+                            href: 'https://b',
+                            children: {
+                                type: 'text',
+                                source: 'https://b',
+                                content: 'https://b',
+                            },
+                        },
+                        {
+                            type: 'text',
+                            source: ' c',
+                            content: ' c',
+                        },
+                    ],
+                },
+            },
+        },
+        'autolink over the end of the text of a link': {
+            input: '[x<https://a](b)>',
+            output: {
+                type: 'fragment',
+                source: '[x<https://a](b)>',
+                children: [
+                    {
+                        type: 'text',
+                        source: '[x',
+                        content: '[x',
+                    },
+                    {
+                        type: 'link',
+                        source: '<https://a](b)>',
+                        href: 'https://a](b)',
+                        children: {
+                            type: 'text',
+                            source: 'https://a](b)',
+                            content: 'https://a](b)',
+                        },
+                    },
+                ],
+            },
+        },
+        'autolink with a closing bracket in a link': {
+            input: '[<https://a]>](b)',
+            output: {
+                type: 'link',
+                source: '[<https://a]>](b)',
+                href: 'b',
+                children: {
+                    type: 'link',
+                    source: '<https://a]>',
+                    href: 'https://a]',
+                    children: {
+                        type: 'text',
+                        source: 'https://a]',
+                        content: 'https://a]',
+                    },
+                },
+            },
+        },
+        'autolink as what a link points to': {
+            input: '[a](<https://b>)',
+            output: {
+                type: 'link',
+                source: '[a](<https://b>)',
+                href: 'https://b',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'autolink in an image': {
+            input: '![a <b@c.d>](e)',
+            output: {
+                type: 'image',
+                source: '![a <b@c.d>](e)',
+                src: 'e',
+                alt: 'a b@c.d',
+            },
+        },
+        'autolink to an email address with every character allowed': {
+            input: '<a!#$%&\'*+/=?^_`{|}~-@b.c>',
+            output: {
+                type: 'link',
+                source: '<a!#$%&\'*+/=?^_`{|}~-@b.c>',
+                href: 'mailto:a!#$%&\'*+/=?^_`{|}~-@b.c',
+                children: {
+                    type: 'text',
+                    source: 'a!#$%&\'*+/=?^_`{|}~-@b.c',
+                    content: 'a!#$%&\'*+/=?^_`{|}~-@b.c',
+                },
+            },
+        },
+        'autolink to an email address with periods and hyphens': {
+            input: '<a.b-c@d-e.f>',
+            output: {
+                type: 'link',
+                source: '<a.b-c@d-e.f>',
+                href: 'mailto:a.b-c@d-e.f',
+                children: {
+                    type: 'text',
+                    source: 'a.b-c@d-e.f',
+                    content: 'a.b-c@d-e.f',
+                },
+            },
+        },
+        'autolink to an email address without a period': {
+            input: '<a@b>',
+            output: {
+                type: 'link',
+                source: '<a@b>',
+                href: 'mailto:a@b',
+                children: {
+                    type: 'text',
+                    source: 'a@b',
+                    content: 'a@b',
+                },
+            },
+        },
+        'autolink to an email address with the longest label': {
+            input: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c>',
+            output: {
+                type: 'link',
+                source: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c>',
+                href: 'mailto:a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c',
+                children: {
+                    type: 'text',
+                    source: 'a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c',
+                    content: 'a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c',
+                },
+            },
+        },
+        'angle brackets with too long a label': {
+            input: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm.c>',
+            output: {
+                type: 'text',
+                source: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm.c>',
+                content: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm.c>',
+            },
+        },
+        'angle brackets with a label starting with a hyphen': {
+            input: '<a@-b.c>',
+            output: {
+                type: 'text',
+                source: '<a@-b.c>',
+                content: '<a@-b.c>',
+            },
+        },
+        'angle brackets with a label ending with a hyphen': {
+            input: '<a@b-.c>',
+            output: {
+                type: 'text',
+                source: '<a@b-.c>',
+                content: '<a@b-.c>',
+            },
+        },
+        'angle brackets with an empty label': {
+            input: '<a@b..c>',
+            output: {
+                type: 'text',
+                source: '<a@b..c>',
+                content: '<a@b..c>',
+            },
+        },
+        'angle brackets with a domain ending with a period': {
+            input: '<a@b.c.>',
+            output: {
+                type: 'text',
+                source: '<a@b.c.>',
+                content: '<a@b.c.>',
+            },
+        },
+        'angle brackets with an underscore in a domain': {
+            input: '<a@b_c.d>',
+            output: {
+                type: 'text',
+                source: '<a@b_c.d>',
+                content: '<a@b_c.d>',
+            },
+        },
+        'angle brackets with nothing before an at sign': {
+            input: '<@b.c>',
+            output: {
+                type: 'text',
+                source: '<@b.c>',
+                content: '<@b.c>',
+            },
+        },
+        'angle brackets with a parenthesis before an at sign': {
+            input: '<a(b@c.d>',
+            output: {
+                type: 'text',
+                source: '<a(b@c.d>',
+                content: '<a(b@c.d>',
+            },
+        },
         'image with formatted text': {
             input: 'Hello, ![**world**](image.png)!',
             output: {

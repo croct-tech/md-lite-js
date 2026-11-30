@@ -29,7 +29,7 @@ Perfect for those who need to handle basic Markdown syntax without the overhead 
 
 - 🪶 **Lightweight:**  Zero dependencies, under 5 KB gzipped.
 - 🌐 **Cross-environment:**  Works in Node.js and browsers.
-- ✍️ **Minimalist:** Supports only _italic_, **bold**, ~~strikethrough~~, `inline code`, [links](#), 🖼️ images, ¶ paragraphs,
+- ✍️ **Minimalist:** Supports only _italic_, **bold**, ~~strikethrough~~, `inline code`, [links](#), autolinks, 🖼️ images, ¶ paragraphs,
   line breaks, headings, quotes, lists, code blocks, and horizontal rules.
 - 🛠 **Flexible:** Render whatever you want, from HTML to JSX.
 
@@ -79,6 +79,13 @@ So `2 * 3 * 4` and `snake_case` read as text, and `***both***` as an italic hold
 Line endings also read as they do in CommonMark. A line ending in a paragraph is a `\n` in its text, without the spaces
 around it, while two or more spaces before it, or a backslash, make a hard line break. A blank line, even one with spaces,
 separates paragraphs.
+
+Links can also be written as autolinks, like `<https://croct.com>` or `<hello@croct.com>`, which link to the address
+they show, an email address with the `mailto:` scheme.
+
+Raw HTML, reference links, and character references, like `&copy;` or `&#169;`, are read as text, as written,
+which keeps the parser lightweight. Character references can be decoded when rendering,
+as [Decoding character references](#decoding-character-references) shows.
 
 #### Parsing blocks
 
@@ -195,6 +202,26 @@ when `unorderedList` is not given, is rendered as a paragraph of its source text
 with its inline formatting, as it would be if blocks were not parsed.
 
 The `lineBreak` function is optional too. Without it, a hard line break is rendered as text holding a line ending.
+
+#### Decoding character references
+
+To render character references as the characters they stand for, decode them in the render functions,
+with a library like [entities](https://www.npmjs.com/package/entities):
+
+```ts
+import {render} from '@croct/md-lite';
+import {decodeHTMLStrict} from 'entities';
+
+render(markdown, {
+    // ... other render functions
+    text: node => decodeHTMLStrict(node.content),
+});
+```
+
+Inline code is left as written, as CommonMark reads references anywhere but in code.
+What links point to, their titles, and the descriptions of images can be decoded the same way, in `link` and `image`.
+As text holds escaped characters without their backslash, a reference with an escaped ampersand, like `\&copy;`,
+is decoded too.
 
 ## Contributing
 

@@ -229,7 +229,12 @@ class MarkdownParser {
     /**
      * The characters that may start a node, end what is read or escape another character.
      */
-    private static readonly SPECIAL_CHARS = '*_~`![]\\\r\n';
+    private static readonly SPECIAL_CHARS = '*_~`![]<\\\r\n';
+
+    /**
+     * The characters an email address may hold before its at sign, besides letters and digits.
+     */
+    private static readonly EMAIL_CHARS = ".!#$%&'*+/=?^_`{|}~-";
 
     /**
      * The characters of the delimiters of emphasis, which are read in runs.
@@ -508,7 +513,11 @@ class MarkdownParser {
     private parseNode(source: string, end: number): MarkdownNode {
         const link = this.links.get(this.index);
 
-        return link === undefined ? this.parseCode(source, end) : this.parseLink(source, link);
+        if (link !== undefined) {
+            return this.parseLink(source, link);
+        }
+
+        return this.current === '<' ? MarkdownParser.parseAutolink(source) : this.parseCode(source, end);
     }
 
     /**
@@ -869,6 +878,9 @@ class MarkdownParser {
             } else if (char === '!' && chars[index + 1] === '[' && link !== null) {
                 end = link.end;
                 links.set(index, link);
+            } else if (char === '<') {
+                // An autolink is read as a whole, like inline code, and may be in the text of a link
+                end = MarkdownParser.findAutolinkEnd(chars, index);
             }
 
             if (end >= 0) {
@@ -944,6 +956,85 @@ class MarkdownParser {
 
     private static isLineEnding(char: string | undefined): boolean {
         return char === '\n' || char === '\r';
+    }
+
+    /**
+     * Returns the link that the given source of an autolink makes, to the address it shows.
+     *
+     * The address is read as written, without escapes. An email address, which holds no colon, unlike
+     * a URI, links with the mailto scheme.
+     */
+    private static parseAutolink(source: string): MarkdownNode {
+        const address = source.slice(1, -1);
+
+        return {
+            type: 'link',
+            href: address.includes(':') ? address : `mailto:${address}`,
+            children: {
+                type: 'text',
+                content: address,
+                source: address,
+            },
+            source: source,
+        };
+    }
+
+    /**
+     * Returns where the autolink at the given position ends, or -1 where none starts there.
+     *
+     * An autolink is an absolute URI or an email address in angle brackets. A URI is a scheme of 2
+     * to 32 letters, digits, pluses, periods and hyphens, starting with a letter, followed by a colon
+     * and anything but spaces, control characters and angle brackets. The domain of an email address
+     * has labels of up to 63 letters, digits and hyphens, which start and end with a letter or digit.
+     */
+    private static findAutolinkEnd(chars: string[], start: number): number {
+        let end = start + 1;
+
+        if (MarkdownParser.isLetter(chars[end])) {
+            do {
+                end++;
+            } while (MarkdownParser.isAlphanumeric(chars[end]) || '+.-'.includes(chars[end]));
+        }
+
+        if (end - start > 2 && end - start < 34 && chars[end] === ':') {
+            do {
+                end++;
+            } while (chars[end] !== '>' && chars[end] !== '<' && !isBreak(chars[end]));
+
+            return chars[end] === '>' ? end + 1 : -1;
+        }
+
+        end = start + 1;
+
+        while (MarkdownParser.isAlphanumeric(chars[end]) || MarkdownParser.EMAIL_CHARS.includes(chars[end])) {
+            end++;
+        }
+
+        if (end === start + 1 || chars[end] !== '@') {
+            return -1;
+        }
+
+        do {
+            const label = ++end;
+
+            while (MarkdownParser.isAlphanumeric(chars[end]) || chars[end] === '-') {
+                end++;
+            }
+
+            if (end === label || end - label > 63 || chars[label] === '-' || chars[end - 1] === '-') {
+                return -1;
+            }
+        } while (chars[end] === '.');
+
+        return chars[end] === '>' ? end + 1 : -1;
+    }
+
+    private static isAlphanumeric(char: string | undefined): boolean {
+        return MarkdownParser.isLetter(char) || (char !== undefined && char >= '0' && char <= '9');
+    }
+
+    private static isLetter(char: string | undefined): boolean {
+        return char !== undefined && ((char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z'));
     }
 }
 
