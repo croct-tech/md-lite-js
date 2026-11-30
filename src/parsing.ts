@@ -18,6 +18,9 @@ export function parse(markdown: string, options: ParsingOptions = {}): MarkdownN
     return MarkdownParser.parse(markdown);
 }
 
+/**
+ * Returns the given text without the backslashes that escape ASCII punctuation, as the spec reads it.
+ */
 export function unescape(input: string): string {
     if (!input.includes('\\')) {
         // Optimization for cases where there are no escape sequences
@@ -29,7 +32,7 @@ export function unescape(input: string): string {
     for (let index = 0; index < input.length; index++) {
         const char = input[index];
 
-        if (char === '\\' && index + 1 < input.length) {
+        if (char === '\\' && isPunctuation(input[index + 1])) {
             text += input[++index];
 
             continue;
@@ -39,6 +42,27 @@ export function unescape(input: string): string {
     }
 
     return text;
+}
+
+/**
+ * The ASCII punctuation, which a backslash escapes, and which tells how delimiters of emphasis flank.
+ */
+const PUNCTUATION = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
+
+/**
+ * Tells whether the given character is ASCII punctuation, like a period or an asterisk.
+ */
+function isPunctuation(char: string | undefined): boolean {
+    return char !== undefined && PUNCTUATION.has(char);
+}
+
+/**
+ * Tells whether the given character is a space or a control character, or none.
+ *
+ * Such a character ends the destination of a link.
+ */
+function isBreak(char: string | undefined): boolean {
+    return char === undefined || char <= ' ' || char === '\x7f';
 }
 
 /**
@@ -133,6 +157,56 @@ type Run = {
     next: number,
 };
 
+/**
+ * A link or an image, read past the text of the link or the description of the image.
+ */
+type Link = {
+    /**
+     * Where the link ends, past its closing parenthesis.
+     */
+    end: number,
+
+    /**
+     * Where the text of the link ends, at its closing bracket.
+     */
+    textEnd: number,
+
+    /**
+     * Where the destination of the link starts, past the angle bracket it may be written in.
+     */
+    destinationStart: number,
+
+    /**
+     * Where the destination of the link ends, at the angle bracket it may be written in.
+     */
+    destinationEnd: number,
+
+    /**
+     * Where the title of the link starts, past its opening quote, or -1 for none.
+     */
+    titleStart: number,
+
+    /**
+     * Where the title of the link ends, at its closing quote, or -1 for none.
+     */
+    titleEnd: number,
+};
+
+/**
+ * Where the nodes of a text end, and what its links point to.
+ */
+type NodeBounds = {
+    /**
+     * Where each node ends, by the position it starts at.
+     */
+    ends: Map<number, number>,
+
+    /**
+     * The links and images, by the position they start at.
+     */
+    links: Map<number, Link>,
+};
+
 class MarkdownParser {
     private readonly chars: string[];
 
@@ -142,6 +216,11 @@ class MarkdownParser {
      * Where each node ends, by the position it starts at.
      */
     private readonly ends: Map<number, number>;
+
+    /**
+     * The links and images, by the position they start at.
+     */
+    private readonly links: Map<number, Link>;
 
     private index = 0;
 
@@ -155,29 +234,20 @@ class MarkdownParser {
         .filter(newlines => newlines !== '\r\n');
 
     /**
-     * The texts that end the content of a node, which may hold other nodes, like the text of a link.
-     */
-    private static readonly NODE_ENDINGS = [']'];
-
-    /**
-     * The texts that end the plain parts of a node, like the content of inline code.
-     */
-    private static readonly TEXT_ENDINGS = ['`', '``', ']', ')', '"'];
-
-    /**
      * The characters that may start a node, end what is read or escape another character.
      */
-    private static readonly SPECIAL_CHARS = '*_~`![])"\\\r\n';
+    private static readonly SPECIAL_CHARS = '*_~`![]\\\r\n';
 
     /**
      * The characters of the delimiters of emphasis, which are read in runs.
      */
     private static readonly DELIMITERS = '*_~';
 
-    private constructor(chars: string[], map: SourceMap, ends: Map<number, number>) {
+    private constructor(chars: string[], map: SourceMap, bounds: NodeBounds) {
         this.chars = chars;
         this.map = map;
-        this.ends = ends;
+        this.ends = bounds.ends;
+        this.links = bounds.links;
     }
 
     /**
@@ -191,19 +261,19 @@ class MarkdownParser {
         const parser = new MarkdownParser(
             chars,
             map ?? MarkdownParser.createSourceMap(input, chars),
-            MarkdownParser.findEnds(chars),
+            MarkdownParser.findBounds(chars),
         );
 
         return parser.parseNext();
     }
 
     /**
-     * Parses what comes next, up to the given text that ends it, like the end of the text of a link.
+     * Parses what comes next, up to the given position, like the end of the text of a link.
      *
      * The emphases of each paragraph are found once it is read, as the spec matches their
      * delimiters from the first that may close one.
      */
-    private parseNext(end: string = ''): MarkdownNode {
+    private parseNext(stop: number = -1): MarkdownNode {
         const startIndex = this.index;
         const paragraphs: Array<MarkdownNode<'paragraph'>> = [];
 
@@ -225,7 +295,7 @@ class MarkdownParser {
                 continue;
             }
 
-            if (char === '\\' && this.index + 1 < this.length) {
+            if (char === '\\' && isPunctuation(this.chars[this.index + 1])) {
                 text += this.chars[this.index + 1];
 
                 this.advance(2);
@@ -233,7 +303,7 @@ class MarkdownParser {
                 continue;
             }
 
-            if (end !== '' && (this.matches(end) || this.matches(...MarkdownParser.NEWLINE))) {
+            if (this.index === stop) {
                 break;
             }
 
@@ -283,9 +353,12 @@ class MarkdownParser {
             const node = this.parseCurrent();
 
             if (node === null) {
-                text += this.current;
+                // A string of backticks that opens no code is text as a whole
+                do {
+                    text += this.current;
 
-                this.advance();
+                    this.advance();
+                } while (char === '`' && this.current === '`');
 
                 continue;
             }
@@ -357,7 +430,7 @@ class MarkdownParser {
         if (this.depth < MAX_NESTING) {
             this.depth++;
 
-            node = this.parseNode(source);
+            node = this.parseNode(source, end);
 
             this.depth--;
         }
@@ -368,88 +441,79 @@ class MarkdownParser {
     }
 
     /**
-     * Parses the node at the current position, which is known to end, with the given source.
+     * Parses the node at the current position, which ends at the given position, with the given source.
      */
-    private parseNode(source: string): MarkdownNode {
-        const char = this.current;
+    private parseNode(source: string, end: number): MarkdownNode {
+        const link = this.links.get(this.index);
 
-        switch (char) {
-            case '`': {
-                const delimiter = this.matches('``') ? '``' : '`';
-
-                this.advance(delimiter.length);
-
-                return {
-                    type: 'code',
-                    content: this.parseText(delimiter).trim(),
-                    source: source,
-                };
-            }
-
-            case '!': {
-                this.advance(2);
-
-                const alt = this.parseText(']');
-
-                this.advance(2);
-
-                return {
-                    type: 'image',
-                    src: this.parseText(')'),
-                    alt: alt,
-                    source: source,
-                };
-            }
-
-            default: {
-                // A link, as no other node starts with another character
-                this.advance();
-
-                const label = this.parseNext(']');
-
-                this.advance(2);
-
-                const href = this.parseText(')', '"');
-                const title = this.match('"') ? this.parseText('"') : undefined;
-
-                return {
-                    type: 'link',
-                    href: href.trim(),
-                    ...(title !== undefined ? {title: title} : {}),
-                    children: label,
-                    source: source,
-                };
-            }
-        }
+        return link === undefined ? this.parseCode(source, end) : this.parseLink(source, link);
     }
 
-    private parseText(...end: string[]): string {
-        let text = '';
+    /**
+     * Parses the inline code at the current position, which ends at the given position.
+     */
+    private parseCode(source: string, end: number): MarkdownNode {
+        let length = 1;
 
-        while (!this.done) {
-            const char = this.current;
-
-            if (char === '\\' && this.index + 1 < this.length) {
-                text += this.chars[this.index + 1];
-
-                this.advance(2);
-
-                continue;
-            }
-
-            if (
-                MarkdownParser.SPECIAL_CHARS.includes(char)
-                && (this.matches(...end) || this.matches(...MarkdownParser.NEWLINE))
-            ) {
-                break;
-            }
-
-            text += char;
-
-            this.advance();
+        while (this.chars[this.index + length] === '`') {
+            length++;
         }
 
-        return text;
+        // The code is read as written, with each line ending as a space
+        let content = '';
+
+        for (let index = this.index + length; index < end - length; index++) {
+            const char = this.chars[index];
+
+            if (char !== '\r' || this.chars[index + 1] !== '\n') {
+                content += char === '\r' || char === '\n' ? ' ' : char;
+            }
+        }
+
+        // A space at both ends, which lets code start or end with a backtick, isn't part of it,
+        // unless the code is all spaces
+        const padded = content.startsWith(' ') && content.endsWith(' ') && content.split(' ').join('') !== '';
+
+        return {
+            type: 'code',
+            content: padded ? content.slice(1, -1) : content,
+            source: source,
+        };
+    }
+
+    /**
+     * Parses the link or the image at the current position.
+     *
+     * The text of a link is read as what it holds, while an image is described by its text alone.
+     */
+    private parseLink(source: string, link: Link): MarkdownNode {
+        const image = this.current === '!';
+
+        this.advance(image ? 2 : 1);
+
+        const content = this.parseNext(link.textEnd);
+        const destination = unescape(this.chars.slice(link.destinationStart, link.destinationEnd).join(''));
+        const title = link.titleStart < 0
+            ? {}
+            : {title: unescape(this.chars.slice(link.titleStart, link.titleEnd).join(''))};
+
+        if (image) {
+            return {
+                type: 'image',
+                src: destination,
+                alt: MarkdownParser.readText(content),
+                ...title,
+                source: source,
+            };
+        }
+
+        return {
+            type: 'link',
+            href: destination,
+            ...title,
+            children: content,
+            source: source,
+        };
     }
 
     private get done(): boolean {
@@ -480,19 +544,6 @@ class MarkdownParser {
         }
 
         return false;
-    }
-
-    /**
-     * Moves past the given text when it comes next, and tells whether it does.
-     */
-    private match(substring: string): boolean {
-        if (!this.matches(substring)) {
-            return false;
-        }
-
-        this.advance(substring.length);
-
-        return true;
     }
 
     private getSource(start: number, end: number): string {
@@ -532,7 +583,7 @@ class MarkdownParser {
      * delimiters, like `[[[`, from being read over and over, and the parser from trying nodes
      * that never end.
      */
-    private static findEnds(chars: string[]): Map<number, number> {
+    private static findBounds(chars: string[]): NodeBounds {
         const {length} = chars;
 
         // Reading stops and nodes start only at special characters, so each position has the slot
@@ -551,118 +602,303 @@ class MarkdownParser {
             }
         }
 
-        // Where reading from each slot stops, for each of the texts that end what is read
-        const nodeStops: Record<string, number[]> = {};
-        const textStops: Record<string, number[]> = {};
-
-        for (const ending of MarkdownParser.NODE_ENDINGS) {
-            nodeStops[ending] = new Array<number>(positions.length).fill(length);
-        }
-
-        for (const ending of MarkdownParser.TEXT_ENDINGS) {
-            textStops[ending] = new Array<number>(positions.length).fill(length);
-        }
-
-        const findNodeStop = (ending: string, index: number): number => nodeStops[ending][slots[index]];
-        const findTextStop = (ending: string, index: number): number => textStops[ending][slots[index]];
+        // From each slot on, where the closing bracket of the text of a link is, past what the text
+        // holds as a whole, like inline code, a link or brackets in pairs, and the first link,
+        // past what holds none, like inline code
+        const bracketStops = new Array<number>(positions.length).fill(length);
+        const linkStarts = new Array<number>(positions.length).fill(length);
 
         const matches = (index: number, substring: string): boolean => (
             MarkdownParser.matchesAt(chars, index, substring)
         );
 
-        // Returns the position past the given text when it is at the given position, or -1
-        const close = (index: number, substring: string): number => (
-            matches(index, substring) ? index + substring.length : -1
+        const isParagraphBreak = (index: number): boolean => (
+            MarkdownParser.NEW_PARAGRAPH.some(newlines => matches(index, newlines))
         );
 
-        const findEnd = (index: number): number => {
-            const char = chars[index];
+        // Where the closest string of backticks after the position being read starts, by its length,
+        // and how many backticks there are from the position on, as a string is read from its end
+        const backtickStrings = new Map<number, number>();
 
-            switch (char) {
-                case '`': {
-                    if (matches(index, '```')) {
-                        return -1;
-                    }
+        let backticks = 0;
 
-                    const delimiter = matches(index, '``') ? '``' : '`';
-                    const end = findTextStop(delimiter, index + delimiter.length);
+        // Where the destination of a link that starts at each position ends, which is found for the
+        // whole run of characters a destination may hold at once, as links may start in it
+        const destinationEnds = new Map<number, number>();
 
-                    return matches(end, '```') ? -1 : close(end, delimiter);
-                }
+        // Returns where the spaces and tabs from the given position end, past one line ending at most
+        const skipSpaces = (start: number): number => {
+            let end = start;
 
-                case '!': {
-                    const src = matches(index + 1, '[') ? close(findTextStop(']', index + 2), '](') : -1;
-
-                    return src < 0 ? -1 : close(findTextStop(')', src), ')');
-                }
-
-                case '[': {
-                    const href = close(findNodeStop(']', index + 1), '](');
-
-                    if (href < 0) {
-                        return -1;
-                    }
-
-                    // The target ends at the closing parenthesis or at the title, whichever comes first
-                    const end = Math.min(findTextStop(')', href), findTextStop('"', href));
-
-                    if (!matches(end, '"')) {
-                        return close(end, ')');
-                    }
-
-                    const title = close(findTextStop('"', end + 1), '"');
-
-                    return title < 0 ? -1 : close(title, ')');
-                }
-
-                default:
-                    return -1;
+            while (chars[end] === ' ' || chars[end] === '\t') {
+                end++;
             }
+
+            if (chars[end] === '\n' || chars[end] === '\r') {
+                end += chars[end] === '\r' && chars[end + 1] === '\n' ? 2 : 1;
+
+                while (chars[end] === ' ' || chars[end] === '\t') {
+                    end++;
+                }
+            }
+
+            return end;
+        };
+
+        // Returns where the destination of a link that starts at the given position ends, or -1
+        // where none can start there
+        const findDestinationEnd = (start: number): number => {
+            if (chars[start] === '<') {
+                // It ends at the first unescaped closing angle bracket, before any line ending or
+                // unescaped opening one
+                for (let index = start + 1; index < length; index++) {
+                    const char = chars[index];
+
+                    if (char === '>') {
+                        return index + 1;
+                    }
+
+                    if (char === '<' || char === '\n' || char === '\r') {
+                        return -1;
+                    }
+
+                    // A backslash escapes the character after it, but for a line ending
+                    if (char === '\\' && chars[index + 1] !== '\n' && chars[index + 1] !== '\r') {
+                        index++;
+                    }
+                }
+
+                return -1;
+            }
+
+            if (start >= length || isBreak(chars[start])) {
+                return -1;
+            }
+
+            return destinationEnds.get(start) ?? readDestinations(start);
+        };
+
+        // Returns where the destination of a link that starts at the given position ends, or -1,
+        // finding it for each position of the run of characters a destination may hold at once
+        //
+        // The run, which no space or control character is part of, is read from its start for its
+        // escapes, and from its end for the first closing parenthesis from each position that closes
+        // none opened after it, where a destination starting there ends, unless one opened is left
+        // unclosed.
+        const readDestinations = (start: number): number => {
+            let first = start;
+            let last = start;
+            let end = -1;
+
+            while (first > 0 && !isBreak(chars[first - 1])) {
+                first--;
+            }
+
+            while (last < length && !isBreak(chars[last])) {
+                last++;
+            }
+
+            const escaped = new Set<number>();
+
+            for (let index = first; index < last; index++) {
+                if (chars[index] === '\\' && isPunctuation(chars[index + 1])) {
+                    escaped.add(++index);
+                }
+            }
+
+            const closings: number[] = [];
+
+            let unclosed = false;
+
+            for (let index = last - 1; index >= first; index--) {
+                if (!escaped.has(index) && chars[index] === ')') {
+                    closings.push(index);
+                } else if (!escaped.has(index) && chars[index] === '(') {
+                    unclosed = closings.pop() === undefined || unclosed;
+                }
+
+                let destinationEnd = last;
+
+                if (closings.length > 0) {
+                    destinationEnd = closings[closings.length - 1];
+                } else if (unclosed) {
+                    destinationEnd = -1;
+                }
+
+                destinationEnds.set(index, destinationEnd);
+
+                if (index === start) {
+                    end = destinationEnd;
+                }
+            }
+
+            return end;
+        };
+
+        // Returns where the title of a link that starts at the given position ends, or -1 where none does
+        const findTitleEnd = (start: number): number => {
+            const opening = chars[start];
+
+            if (opening !== '"' && opening !== "'" && opening !== '(') {
+                return -1;
+            }
+
+            const closing = opening === '(' ? ')' : opening;
+
+            for (let index = start + 1; index < length; index++) {
+                const char = chars[index];
+
+                if (char === closing) {
+                    return index + 1;
+                }
+
+                // A title can't span paragraphs, nor hold an opening parenthesis in parentheses
+                if ((closing === ')' && char === '(') || isParagraphBreak(index)) {
+                    return -1;
+                }
+
+                if (char === '\\') {
+                    index++;
+                }
+            }
+
+            return -1;
+        };
+
+        // Returns the link that the given closing bracket of its text is followed by, if any
+        const readLink = (textEnd: number): Link | null => {
+            if (chars[textEnd + 1] !== '(') {
+                return null;
+            }
+
+            const destinationStart = skipSpaces(textEnd + 2);
+            const destinationEnd = findDestinationEnd(destinationStart);
+
+            if (destinationEnd < 0) {
+                return null;
+            }
+
+            // A title follows the destination after a space
+            const titleStart = skipSpaces(destinationEnd);
+            const titleEnd = titleStart > destinationEnd ? findTitleEnd(titleStart) : -1;
+            const end = titleEnd < 0 ? titleStart : skipSpaces(titleEnd);
+
+            if (chars[end] !== ')') {
+                return null;
+            }
+
+            // The angle brackets a destination may be written in aren't part of it
+            const bracketed = chars[destinationStart] === '<' ? 1 : 0;
+
+            return {
+                end: end + 1,
+                textEnd: textEnd,
+                destinationStart: destinationStart + bracketed,
+                destinationEnd: destinationEnd - bracketed,
+                titleStart: titleEnd < 0 ? -1 : titleStart + 1,
+                titleEnd: titleEnd < 0 ? -1 : titleEnd - 1,
+            };
         };
 
         const ends = new Map<number, number>();
+        const links = new Map<number, Link>();
+
+        // The last opening bracket read, where its text ends, and the link it starts, which the
+        // exclamation mark before it, if any, makes an image of
+        let textEnd = -1;
+        let link: Link | null = null;
 
         for (let slot = 1; slot < positions.length; slot++) {
             const index = positions[slot];
             const char = chars[index];
 
             // An escaped character is read along with the backslash, as text
-            const escaped = char === '\\' && index + 1 < length;
-            const newline = char === '\r' || char === '\n';
+            const escaped = char === '\\' && isPunctuation(chars[index + 1]);
+            const paragraphBreak = (char === '\n' || char === '\r') && isParagraphBreak(index);
 
-            for (const ending of MarkdownParser.TEXT_ENDINGS) {
-                const stops = textStops[ending];
-
-                if (escaped) {
-                    stops[slot] = stops[slots[index + 2]];
-                } else if (newline || matches(index, ending)) {
-                    stops[slot] = index;
-                } else {
-                    stops[slot] = stops[slots[index + 1]];
-                }
+            if (char === '`') {
+                backticks = chars[index + 1] === '`' ? backticks + 1 : 1;
+            } else if (paragraphBreak) {
+                // Inline code can't span paragraphs
+                backtickStrings.clear();
             }
 
-            const end = findEnd(index);
+            let end = -1;
+
+            if (char === '`') {
+                // Inline code ends where the next string of as many backticks starts, and is read
+                // from the start of a string, or past a backtick that a backslash escapes
+                const closing = backtickStrings.get(backticks);
+
+                if (closing !== undefined && (chars[index - 1] !== '`' || chars[index - 2] === '\\')) {
+                    end = closing + backticks;
+                }
+
+                if (chars[index - 1] !== '`') {
+                    backtickStrings.set(backticks, index);
+                }
+            } else if (char === '[') {
+                const close = bracketStops[slots[index + 1]];
+
+                textEnd = chars[close] === ']' ? close : -1;
+                link = textEnd < 0 ? null : readLink(textEnd);
+
+                // The text of a link holds no other link, as the innermost is the link
+                if (link !== null && linkStarts[slots[index + 1]] > textEnd) {
+                    end = link.end;
+                    links.set(index, link);
+                }
+            } else if (char === '!' && chars[index + 1] === '[' && link !== null) {
+                end = link.end;
+                links.set(index, link);
+            }
 
             if (end >= 0) {
                 ends.set(index, end);
             }
 
-            for (const ending of MarkdownParser.NODE_ENDINGS) {
-                const stops = nodeStops[ending];
+            if (escaped) {
+                bracketStops[slot] = bracketStops[slots[index + 2]];
+                linkStarts[slot] = linkStarts[slots[index + 2]];
 
-                if (escaped) {
-                    stops[slot] = stops[slots[index + 2]];
-                } else if (newline || matches(index, ending)) {
-                    stops[slot] = index;
-                } else {
-                    // A node is read as a whole, so what ends it can't end what holds it
-                    stops[slot] = stops[slots[end < 0 ? index + 1 : end]];
-                }
+                continue;
+            }
+
+            // What a link's text holds is read as a whole, while brackets in pairs that are no link
+            // are read up to the closing one, as what comes next is text
+            const next = end < 0 && char === '[' && textEnd >= 0 ? textEnd + 1 : Math.max(end, index + 1);
+
+            bracketStops[slot] = char === ']' || paragraphBreak ? index : bracketStops[slots[next]];
+
+            if (char === '[' && end >= 0) {
+                linkStarts[slot] = index;
+            } else if (char === '!' && end >= 0) {
+                // The description of an image may hold links, while what it points to holds none
+                const inner = linkStarts[slots[index + 2]];
+
+                linkStarts[slot] = inner < textEnd ? inner : linkStarts[slots[end]];
+            } else {
+                linkStarts[slot] = linkStarts[slots[Math.max(end, index + 1)]];
             }
         }
 
-        return ends;
+        return {
+            ends: ends,
+            links: links,
+        };
+    }
+
+    /**
+     * Returns the text of the given node, without its formatting, as an image is described by.
+     */
+    private static readText(node: MarkdownNode): string {
+        if (node.type === 'image') {
+            return node.alt;
+        }
+
+        const children = 'children' in node ? [node.children].flat() : [];
+
+        return 'content' in node ? node.content : children.map(child => MarkdownParser.readText(child)).join('');
     }
 
     private static matchesAt(chars: string[], index: number, substring: string): boolean {
@@ -787,11 +1023,6 @@ type Container = {
  */
 class InlineSequence {
     /**
-     * The punctuation that tells whether a run of delimiters may open or close an emphasis.
-     */
-    private static readonly PUNCTUATION = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
-
-    /**
      * The characters of the text the content is read from.
      */
     private readonly chars: string[];
@@ -859,8 +1090,8 @@ class InlineSequence {
         const right = InlineSequence.flanks(after, before);
 
         // An underscore opens and closes only at the edges of words
-        const opens = left && (char !== '_' || !right || InlineSequence.isPunctuation(before));
-        const closes = right && (char !== '_' || !left || InlineSequence.isPunctuation(after));
+        const opens = left && (char !== '_' || !right || isPunctuation(before));
+        const closes = right && (char !== '_' || !left || isPunctuation(after));
         const text = InlineSequence.createText(char.repeat(end - start), this.getSource(start, end));
         const part = this.append(text, start, end, 0);
 
@@ -1149,9 +1380,9 @@ class InlineSequence {
     private static flanks(before: string | undefined, after: string | undefined): boolean {
         return !InlineSequence.isBlank(after)
             && (
-                !InlineSequence.isPunctuation(after)
+                !isPunctuation(after)
                 || InlineSequence.isBlank(before)
-                || InlineSequence.isPunctuation(before)
+                || isPunctuation(before)
             );
     }
 
@@ -1160,13 +1391,6 @@ class InlineSequence {
      */
     private static isBlank(char: string | undefined): boolean {
         return char === undefined || char === ' ' || char.trim() === '';
-    }
-
-    /**
-     * Tells whether the given character is ASCII punctuation, like a period or an asterisk.
-     */
-    private static isPunctuation(char: string | undefined): boolean {
-        return char !== undefined && InlineSequence.PUNCTUATION.has(char);
     }
 }
 

@@ -26,6 +26,7 @@ type VisitedMarkdownNodeMap<C> = {
     image: {
         src: string,
         alt: string,
+        title?: string,
     },
     paragraph: {
         children: C[],

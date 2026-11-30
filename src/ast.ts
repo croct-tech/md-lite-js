@@ -22,6 +22,7 @@ type MarkdownNodeMap = {
     image: {
         src: string,
         alt: string,
+        title?: string,
     },
     paragraph: {
         children: MarkdownNode[],

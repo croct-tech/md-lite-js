@@ -359,7 +359,7 @@ describe('A Markdown render function', () => {
             + '<p>> Quoted <b>text</b></p>'
             + '<p>- One\n- Two</p>'
             + '<p>3. Three\n4. Four</p>'
-            + '<p>```js\nconst a = 1;\n```</p>'
+            + '<p><code>js const a = 1; </code></p>'
             + '<p>---</p>',
         );
     });

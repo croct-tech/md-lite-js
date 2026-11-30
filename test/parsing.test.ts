@@ -1431,9 +1431,25 @@ describe('A Markdown parser function', () => {
         'code with end delimited escaped (single backtick)': {
             input: 'Hello, `world\\`!',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: 'Hello, `world\\`!',
-                content: 'Hello, `world`!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`world\\`',
+                        content: 'world\\',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
             },
         },
         'code with escaped backtick (single backtick)': {
@@ -1449,13 +1465,13 @@ describe('A Markdown parser function', () => {
                     },
                     {
                         type: 'code',
-                        source: '`wor\\`ld`',
-                        content: 'wor`ld',
+                        source: '`wor\\`',
+                        content: 'wor\\',
                     },
                     {
                         type: 'text',
-                        source: '!',
-                        content: '!',
+                        source: 'ld`!',
+                        content: 'ld`!',
                     },
                 ],
             },
@@ -1511,25 +1527,9 @@ describe('A Markdown parser function', () => {
         'code with start delimited escaped (double backtick)': {
             input: 'Hello, \\``world``!',
             output: {
-                type: 'fragment',
+                type: 'text',
                 source: 'Hello, \\``world``!',
-                children: [
-                    {
-                        type: 'text',
-                        source: 'Hello, \\`',
-                        content: 'Hello, `',
-                    },
-                    {
-                        type: 'code',
-                        source: '`world`',
-                        content: 'world',
-                    },
-                    {
-                        type: 'text',
-                        source: '`!',
-                        content: '`!',
-                    },
-                ],
+                content: 'Hello, ``world``!',
             },
         },
         'code with end delimited escaped (double backtick)': {
@@ -1540,13 +1540,13 @@ describe('A Markdown parser function', () => {
                 children: [
                     {
                         type: 'text',
-                        source: 'Hello, `',
-                        content: 'Hello, `',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
                     },
                     {
                         type: 'code',
-                        source: '`world\\``',
-                        content: 'world`',
+                        source: '``world\\``',
+                        content: 'world\\',
                     },
                     {
                         type: 'text',
@@ -1570,7 +1570,7 @@ describe('A Markdown parser function', () => {
                     {
                         type: 'code',
                         source: '``wor\\`ld``',
-                        content: 'wor`ld',
+                        content: 'wor\\`ld',
                     },
                     {
                         type: 'text',
@@ -1604,12 +1604,142 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'code with a carriage return and a line feed': {
+            input: 'Hello, `a\r\nb`!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `a\r\nb`!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`a\r\nb`',
+                        content: 'a b',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'code with unclosed backticks': {
+            input: 'Hello, ``a`!',
+            output: {
+                type: 'text',
+                source: 'Hello, ``a`!',
+                content: 'Hello, ``a`!',
+            },
+        },
+        'code holding backticks between spaces': {
+            input: 'Hello, `` `a` ``!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `` `a` ``!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`` `a` ``',
+                        content: '`a`',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'code of spaces': {
+            input: 'Hello, `  `!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `  `!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`  `',
+                        content: '  ',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'code with different numbers of backticks': {
+            input: 'Hello, `a` ```b```!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `a` ```b```!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`a`',
+                        content: 'a',
+                    },
+                    {
+                        type: 'text',
+                        source: ' ',
+                        content: ' ',
+                    },
+                    {
+                        type: 'code',
+                        source: '```b```',
+                        content: 'b',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
         'code with newline': {
             input: 'Hello, `\nworld`!',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: 'Hello, `\nworld`!',
-                content: 'Hello, `\nworld`!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`\nworld`',
+                        content: ' world',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
             },
         },
         link: {
@@ -1670,12 +1800,28 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
-        'fenced code (unsupported)': {
+        'code with three backticks': {
             input: 'Hello, ```world```!',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: 'Hello, ```world```!',
-                content: 'Hello, ```world```!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '```world```',
+                        content: 'world',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
             },
         },
         'fenced code unbalanced (unsupported)': {
@@ -2057,6 +2203,725 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'link with spaces and line endings around its destination': {
+            input: 'Hello, [world]( \n https://croct.com \n )!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world]( \n https://croct.com \n )!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world]( \n https://croct.com \n )',
+                        href: 'https://croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a carriage return and a line feed before its destination': {
+            input: 'Hello, [world](\r\nhttps://croct.com)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](\r\nhttps://croct.com)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](\r\nhttps://croct.com)',
+                        href: 'https://croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a destination in angle brackets': {
+            input: 'Hello, [world](<https://croct.com/a b>)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](<https://croct.com/a b>)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](<https://croct.com/a b>)',
+                        href: 'https://croct.com/a b',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an angle bracket in angle brackets': {
+            input: 'Hello, [world](<1<2>)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<1<2>)!',
+                content: 'Hello, [world](<1<2>)!',
+            },
+        },
+        'link with a line ending in angle brackets': {
+            input: 'Hello, [world](<1\n2>)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<1\n2>)!',
+                content: 'Hello, [world](<1\n2>)!',
+            },
+        },
+        'link with an escaped angle bracket': {
+            input: 'Hello, [world](<a\\>b>)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](<a\\>b>)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](<a\\>b>)',
+                        href: 'a>b',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with unclosed angle brackets': {
+            input: 'Hello, [world](<a)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<a)!',
+                content: 'Hello, [world](<a)!',
+            },
+        },
+        'link with parentheses in its destination': {
+            input: 'Hello, [world](a(b)c)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a(b)c)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a(b)c)',
+                        href: 'a(b)c',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with unbalanced parentheses': {
+            input: 'Hello, [world](a(b)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](a(b)!',
+                content: 'Hello, [world](a(b)!',
+            },
+        },
+        'link with escaped parentheses': {
+            input: 'Hello, [world](a\\(b)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a\\(b)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a\\(b)',
+                        href: 'a(b',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an empty destination': {
+            input: 'Hello, [world]()!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world]()!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world]()',
+                        href: '',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with no destination': {
+            input: 'Hello, [world](',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](',
+                content: 'Hello, [world](',
+            },
+        },
+        'link with a title in single quotes': {
+            input: 'Hello, [world](a \'title\')!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a \'title\')!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a \'title\')',
+                        href: 'a',
+                        title: 'title',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a title in parentheses': {
+            input: 'Hello, [world](a (title))!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a (title))!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a (title))',
+                        href: 'a',
+                        title: 'title',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an opening parenthesis in a title in parentheses': {
+            input: 'Hello, [world](a (ti(tle))!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](a (ti(tle))!',
+                content: 'Hello, [world](a (ti(tle))!',
+            },
+        },
+        'link with an escaped quote in its title': {
+            input: 'Hello, [world](a "ti\\"tle")!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a "ti\\"tle")!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a "ti\\"tle")',
+                        href: 'a',
+                        title: 'ti"tle',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a title not closed before the parenthesis': {
+            input: 'Hello, [world](a "title)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](a "title)!',
+                content: 'Hello, [world](a "title)!',
+            },
+        },
+        'link with a title across paragraphs': {
+            input: 'Hello, [world](a "ti\n\ntle")!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a "ti\n\ntle")!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello, [world](a "ti',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello, [world](a "ti',
+                                content: 'Hello, [world](a "ti',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'tle")!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'tle")!',
+                                content: 'tle")!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with a title right after its destination': {
+            input: 'Hello, [world](<1>"title")!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<1>"title")!',
+                content: 'Hello, [world](<1>"title")!',
+            },
+        },
+        'link in a link': {
+            input: 'Hello, [a [b](c) d](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a [b](c) d](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, [a ',
+                        content: 'Hello, [a ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[b](c)',
+                        href: 'c',
+                        children: {
+                            type: 'text',
+                            source: 'b',
+                            content: 'b',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: ' d](e)!',
+                        content: ' d](e)!',
+                    },
+                ],
+            },
+        },
+        'brackets in the text of a link': {
+            input: 'Hello, [a [b] c](d)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a [b] c](d)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a [b] c](d)',
+                        href: 'd',
+                        children: {
+                            type: 'text',
+                            source: 'a [b] c',
+                            content: 'a [b] c',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'image in a link': {
+            input: 'Hello, [![a](b)](c)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [![a](b)](c)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[![a](b)](c)',
+                        href: 'c',
+                        children: {
+                            type: 'image',
+                            source: '![a](b)',
+                            src: 'b',
+                            alt: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link in an image': {
+            input: 'Hello, ![a [b](c)](d)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ![a [b](c)](d)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'image',
+                        source: '![a [b](c)](d)',
+                        src: 'd',
+                        alt: 'a b',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link in an image in a link': {
+            input: 'Hello, [![a [b](c)](d)](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [![a [b](c)](d)](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, [',
+                        content: 'Hello, [',
+                    },
+                    {
+                        type: 'image',
+                        source: '![a [b](c)](d)',
+                        src: 'd',
+                        alt: 'a b',
+                    },
+                    {
+                        type: 'text',
+                        source: '](e)!',
+                        content: '](e)!',
+                    },
+                ],
+            },
+        },
+        'link in what an image in a link points to': {
+            input: 'Hello, [![a](b[c](d))](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [![a](b[c](d))](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[![a](b[c](d))](e)',
+                        href: 'e',
+                        children: {
+                            type: 'image',
+                            source: '![a](b[c](d))',
+                            src: 'b[c](d)',
+                            alt: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with text across lines': {
+            input: 'Hello, [wor\nld](a)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [wor\nld](a)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[wor\nld](a)',
+                        href: 'a',
+                        children: {
+                            type: 'text',
+                            source: 'wor\nld',
+                            content: 'wor\nld',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an escaped bracket in its text': {
+            input: 'Hello, [a\\]b](c)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a\\]b](c)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a\\]b](c)',
+                        href: 'c',
+                        children: {
+                            type: 'text',
+                            source: 'a\\]b',
+                            content: 'a]b',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link after an escaped exclamation mark': {
+            input: 'Hello, \\![a](b)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, \\![a](b)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, \\!',
+                        content: 'Hello, !',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a](b)',
+                        href: 'b',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link in inline code in a link': {
+            input: 'Hello, [a `[b](c)` d](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a `[b](c)` d](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a `[b](c)` d](e)',
+                        href: 'e',
+                        children: {
+                            type: 'fragment',
+                            source: 'a `[b](c)` d',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'code',
+                                    source: '`[b](c)`',
+                                    content: '[b](c)',
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' d',
+                                    content: ' d',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with text across paragraphs': {
+            input: 'Hello, [wor\n\nld](a)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [wor\n\nld](a)!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello, [wor',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello, [wor',
+                                content: 'Hello, [wor',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'ld](a)!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'ld](a)!',
+                                content: 'ld](a)!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
         'image with formatted text': {
             input: 'Hello, ![**world**](image.png)!',
             output: {
@@ -2072,7 +2937,7 @@ describe('A Markdown parser function', () => {
                         type: 'image',
                         source: '![**world**](image.png)',
                         src: 'image.png',
-                        alt: '**world**',
+                        alt: 'world',
                     },
                     {
                         type: 'text',
@@ -3416,7 +4281,7 @@ describe('A Markdown parser function', () => {
                 type: 'codeBlock',
                 source: '```j\\s\ncode\n```',
                 content: 'code',
-                language: 'js',
+                language: 'j\\s',
             },
         },
         'an indented code block fence': {
@@ -3543,12 +4408,23 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
-        'triple backticks within a line as text': {
+        'triple backticks within a line as inline code': {
             input: '```code``` here',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: '```code``` here',
-                content: '```code``` here',
+                children: [
+                    {
+                        type: 'code',
+                        source: '```code```',
+                        content: 'code',
+                    },
+                    {
+                        type: 'text',
+                        source: ' here',
+                        content: ' here',
+                    },
+                ],
             },
         },
         rules: {
@@ -3777,20 +4653,14 @@ describe('A Markdown parser function', () => {
     });
 
     it('should read nodes nested too deep as text', () => {
-        let node = parse(`${'['.repeat(101)}\\*a${'](u)'.repeat(101)}`);
-        let depth = 0;
+        const markdown = `${'!['.repeat(101)}a${'](u)'.repeat(101)}`;
 
-        while (node.type === 'link') {
-            node = node.children;
-            depth++;
-        }
-
-        expect(depth).toBe(100);
-
-        expect(node).toEqual({
-            type: 'text',
-            source: '[\\*a](u)',
-            content: '[*a](u)',
+        // Each image is described by the one it holds, but for the deepest, which is read as text
+        expect(parse(markdown)).toEqual({
+            type: 'image',
+            source: markdown,
+            src: 'u',
+            alt: '![a](u)',
         });
     });
 
@@ -3905,7 +4775,7 @@ describe('A Markdown parser function', () => {
         ],
         [
             '\\A\\B\\C',
-            'ABC',
+            '\\A\\B\\C',
         ],
         [
             '\\\\\\',
@@ -3917,7 +4787,7 @@ describe('A Markdown parser function', () => {
         ],
         [
             'ABC\\D',
-            'ABCD',
+            'ABC\\D',
         ],
         [
             'Not escaped',
