@@ -27,10 +27,10 @@ Perfect for those who need to handle basic Markdown syntax without the overhead 
 
 **Features**
 
-- 🪶 **Lightweight:**  Zero dependencies, under 5 KB gzipped.
+- 🪶 **Lightweight:**  Zero dependencies, under 8 KB gzipped.
 - 🌐 **Cross-environment:**  Works in Node.js and browsers.
-- ✍️ **Minimalist:** Supports only _italic_, **bold**, ~~strikethrough~~, `inline code`, [links](#), 🖼️ images, ¶ paragraphs,
-  headings, quotes, lists, code blocks, and horizontal rules.
+- ✍️ **Minimalist:** Supports only _italic_, **bold**, ~~strikethrough~~, `inline code`, [links](#), autolinks, 🖼️ images, ¶ paragraphs,
+  line breaks, headings, quotes, lists, code blocks, and horizontal rules.
 - 🛠 **Flexible:** Render whatever you want, from HTML to JSX.
 
 ### Who is this library for?
@@ -72,6 +72,21 @@ You can find the full AST definition [here](/src/ast.ts).
 Each node's `source` is the exact text of the input it was parsed from, markers included.
 Nodes nested deeper than 100 levels are read as text, so that no input can exhaust the stack.
 
+Italic and bold are read as [CommonMark](https://spec.commonmark.org) reads emphasis, with `*` or `_`,
+and strikethrough as [GitHub Flavored Markdown](https://github.github.com/gfm/) does, with one or two `~`.
+So `2 * 3 * 4` and `snake_case` read as text, and `***both***` as an italic holding a bold.
+
+Line endings also read as they do in CommonMark. A line ending in a paragraph is a `\n` in its text, without the spaces
+around it, while two or more spaces before it, or a backslash, make a hard line break. A blank line, even one with spaces,
+separates paragraphs.
+
+Links can also be written as autolinks, like `<https://croct.com>` or `<hello@croct.com>`, which link to the address
+they show, an email address with the `mailto:` scheme.
+
+Raw HTML, reference links, and character references, like `&copy;` or `&#169;`, are read as text, as written,
+which keeps the parser lightweight. Character references can be decoded when rendering,
+as [Decoding character references](#decoding-character-references) shows.
+
 #### Parsing blocks
 
 By default, the parser reads only inline formatting and paragraphs, which suits short texts, like titles.
@@ -89,7 +104,7 @@ These are the blocks it reads:
 - Quotes, with each line starting with `>`
 - Lists, with items starting with `-`, `*`, or `+`, or with a number followed by `.` or `)`,
   nested by indentation, and with as many paragraphs per item as needed
-- Code blocks, fenced by three or more backticks or tildes, with an optional language
+- Code blocks, fenced by three or more backticks or tildes, with an optional language, or indented by four spaces
 - Horizontal rules, like `---`, `***`, or `___`
 
 A list is tight unless a blank line sets its items apart, or the blocks of an item.
@@ -116,6 +131,7 @@ const html = render(markdown, {
     code: node => `<code>${node.content}</code>`,
     link: node => `<a href="${node.href}">${node.children}</a>`,
     image: node => `<img src="${node.src}" alt="${node.alt}">`,
+    lineBreak: () => '<br>',
     paragraph: node => `<p>${node.children.join('')}</p>`,
     heading: node => `<h${node.level}>${node.children}</h${node.level}>`,
     quote: node => `<blockquote>${node.children.join('')}</blockquote>`,
@@ -144,6 +160,7 @@ const jsx = render(markdown, {
     code: node => <code key={node.index}>{node.content}</code>,
     link: node => <a key={node.index} href={node.href}>{node.children}</a>,
     image: node => <img key={node.index} src={node.src} alt={node.alt} />,
+    lineBreak: node => <br key={node.index} />,
     paragraph: node => <p key={node.index}>{node.children}</p>,
     heading: node => {
         const Heading = `h${node.level}` as const;
@@ -183,6 +200,28 @@ To render blocks from a string, pass the same option to `render`, like `render(m
 The render functions for blocks are optional. A block without one, like a list
 when `unorderedList` is not given, is rendered as a paragraph of its source text,
 with its inline formatting, as it would be if blocks were not parsed.
+
+The `lineBreak` function is optional too. Without it, a hard line break is rendered as text holding a line ending.
+
+#### Decoding character references
+
+To render character references as the characters they stand for, decode them in the render functions,
+with a library like [entities](https://www.npmjs.com/package/entities):
+
+```ts
+import {render} from '@croct/md-lite';
+import {decodeHTMLStrict} from 'entities';
+
+render(markdown, {
+    // ... other render functions
+    text: node => decodeHTMLStrict(node.content),
+});
+```
+
+Inline code is left as written, as CommonMark reads references anywhere but in code.
+What links point to, their titles, and the descriptions of images can be decoded the same way, in `link` and `image`.
+As text holds escaped characters without their backslash, a reference with an escaped ampersand, like `\&copy;`,
+is decoded too.
 
 ## Contributing
 

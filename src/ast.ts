@@ -22,7 +22,9 @@ type MarkdownNodeMap = {
     image: {
         src: string,
         alt: string,
+        title?: string,
     },
+    lineBreak: Record<never, never>,
     paragraph: {
         children: MarkdownNode[],
     },

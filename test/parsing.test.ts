@@ -115,7 +115,7 @@ describe('A Markdown parser function', () => {
             input: '\n\n\r\nFirst paragraph.\n\n\r\nSecond paragraph.\n\n\r\n',
             output: {
                 type: 'fragment',
-                source: '\n\n\r\nFirst paragraph.\n\n\r\nSecond paragraph.\n\n\r\n',
+                source: 'First paragraph.\n\n\r\nSecond paragraph.',
                 children: [
                     {
                         type: 'paragraph',
@@ -146,7 +146,7 @@ describe('A Markdown parser function', () => {
             input: '\n\r\r\n',
             output: {
                 type: 'fragment',
-                source: '\n\r\r\n',
+                source: '',
                 children: [],
             },
         },
@@ -155,14 +155,14 @@ describe('A Markdown parser function', () => {
             output: {
                 type: 'text',
                 source: 'First\r\nSecond',
-                content: 'First\r\nSecond',
+                content: 'First\nSecond',
             },
         },
         'paragraphs multiple newlines': {
             input: '\n\n\nFirst paragraph.\n\n\nSecond paragraph.\n\n\n\n',
             output: {
                 type: 'fragment',
-                source: '\n\n\nFirst paragraph.\n\n\nSecond paragraph.\n\n\n\n',
+                source: 'First paragraph.\n\n\nSecond paragraph.',
                 children: [
                     {
                         type: 'paragraph',
@@ -343,29 +343,9 @@ describe('A Markdown parser function', () => {
         'bold with end delimited escaped': {
             input: 'Hello, **world\\**!',
             output: {
-                type: 'fragment',
+                type: 'text',
                 source: 'Hello, **world\\**!',
-                children: [
-                    {
-                        type: 'text',
-                        source: 'Hello, *',
-                        content: 'Hello, *',
-                    },
-                    {
-                        type: 'italic',
-                        source: '*world\\**',
-                        children: {
-                            type: 'text',
-                            source: 'world\\*',
-                            content: 'world*',
-                        },
-                    },
-                    {
-                        type: 'text',
-                        source: '!',
-                        content: '!',
-                    },
-                ],
+                content: 'Hello, **world**!',
             },
         },
         'bold with escaped asterisk': {
@@ -604,11 +584,11 @@ describe('A Markdown parser function', () => {
                         content: 'Hello, ',
                     },
                     {
-                        type: 'bold',
+                        type: 'italic',
                         source: '***world***',
                         children: {
-                            type: 'italic',
-                            source: '*world*',
+                            type: 'bold',
+                            source: '**world**',
                             children: {
                                 type: 'text',
                                 source: 'world',
@@ -622,6 +602,1427 @@ describe('A Markdown parser function', () => {
                         content: '!',
                     },
                 ],
+            },
+        },
+        'bold in italic': {
+            input: 'Hello, *a **b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold ending italic': {
+            input: 'Hello, *a **b***!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b***!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b***',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b**',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold starting italic': {
+            input: 'Hello, ***a** b*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ***a** b*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '***a** b*',
+                        children: {
+                            type: 'fragment',
+                            source: '**a** b',
+                            children: [
+                                {
+                                    type: 'bold',
+                                    source: '**a**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'a',
+                                        content: 'a',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' b',
+                                    content: ' b',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold after punctuation in italic': {
+            input: 'Hello, *a.**b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a.**b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a.**b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a.**b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a.',
+                                    content: 'a.',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold before punctuation in italic': {
+            input: 'Hello, *a **.b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **.b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **.b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **.b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**.b**',
+                                    children: {
+                                        type: 'text',
+                                        source: '.b',
+                                        content: '.b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold ending in punctuation in italic': {
+            input: 'Hello, *a **b.** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b.** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b.** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b.** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b.**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b.',
+                                        content: 'b.',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold closing before punctuation in italic': {
+            input: 'Hello, *a **b?**~ c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a **b?**~ c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a **b?**~ c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a **b?**~ c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b?**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b?',
+                                        content: 'b?',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: '~ c',
+                                    content: '~ c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold after a tab in italic': {
+            input: 'Hello, *a\t**b** c*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *a\t**b** c*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a\t**b** c*',
+                        children: {
+                            type: 'fragment',
+                            source: 'a\t**b** c',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a\t',
+                                    content: 'a\t',
+                                },
+                                {
+                                    type: 'bold',
+                                    source: '**b**',
+                                    children: {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' c',
+                                    content: ' c',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold starting italic closing after whitespace': {
+            input: 'Hello, ***a** b *!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ***a** b *!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, *',
+                        content: 'Hello, *',
+                    },
+                    {
+                        type: 'bold',
+                        source: '**a**',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: ' b *!',
+                        content: ' b *!',
+                    },
+                ],
+            },
+        },
+        'bold starting italic closing between punctuation and text': {
+            input: 'Hello, ***a**.*b!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ***a**.*b!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, *',
+                        content: 'Hello, *',
+                    },
+                    {
+                        type: 'bold',
+                        source: '**a**',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '.*b!',
+                        content: '.*b!',
+                    },
+                ],
+            },
+        },
+        'empty bold': {
+            input: 'Hello, ****!',
+            output: {
+                type: 'text',
+                source: 'Hello, ****!',
+                content: 'Hello, ****!',
+            },
+        },
+        'bold starting italic before whitespace': {
+            input: 'Hello, *** a** b*!',
+            output: {
+                type: 'text',
+                source: 'Hello, *** a** b*!',
+                content: 'Hello, *** a** b*!',
+            },
+        },
+        'asterisks between whitespace': {
+            input: 'Hello, 2 * 3 * 4!',
+            output: {
+                type: 'text',
+                source: 'Hello, 2 * 3 * 4!',
+                content: 'Hello, 2 * 3 * 4!',
+            },
+        },
+        'underscores in words': {
+            input: 'Hello, snake_case_name!',
+            output: {
+                type: 'text',
+                source: 'Hello, snake_case_name!',
+                content: 'Hello, snake_case_name!',
+            },
+        },
+        'italic between underscores at word edges': {
+            input: 'Hello, _snake_case_!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, _snake_case_!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '_snake_case_',
+                        children: {
+                            type: 'text',
+                            source: 'snake_case',
+                            content: 'snake_case',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'bold in italic between words': {
+            input: 'Hello***world***!',
+            output: {
+                type: 'fragment',
+                source: 'Hello***world***!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello',
+                        content: 'Hello',
+                    },
+                    {
+                        type: 'italic',
+                        source: '***world***',
+                        children: {
+                            type: 'bold',
+                            source: '**world**',
+                            children: {
+                                type: 'text',
+                                source: 'world',
+                                content: 'world',
+                            },
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'emphasis in a link': {
+            input: 'Hello, [*dear* world](https://croct.com)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [*dear* world](https://croct.com)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[*dear* world](https://croct.com)',
+                        href: 'https://croct.com',
+                        children: {
+                            type: 'fragment',
+                            source: '*dear* world',
+                            children: [
+                                {
+                                    type: 'italic',
+                                    source: '*dear*',
+                                    children: {
+                                        type: 'text',
+                                        source: 'dear',
+                                        content: 'dear',
+                                    },
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' world',
+                                    content: ' world',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'paragraph before blank lines': {
+            input: 'Hello, world!\n\n',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'hard line break of two spaces': {
+            input: 'Hello,  \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of more spaces': {
+            input: 'Hello,     \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,     \nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '     \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a backslash': {
+            input: 'Hello,\\\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a backslash after a space': {
+            input: 'Hello, \\\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, \\\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line breaks in a row': {
+            input: 'Hello,\\\n\\\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\n\\\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a carriage return': {
+            input: 'Hello,  \rworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \rworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \r',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break of a carriage return and a line feed': {
+            input: 'Hello,\\\r\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\r\nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '\\\r\n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break before an indented line': {
+            input: 'Hello,  \n   world!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \n   world!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,',
+                        content: 'Hello,',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break after a tab': {
+            input: 'Hello,\t  \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\t  \nworld!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello,\t',
+                        content: 'Hello,\t',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break after an emphasis': {
+            input: '*Hello*,  \nworld!',
+            output: {
+                type: 'fragment',
+                source: '*Hello*,  \nworld!',
+                children: [
+                    {
+                        type: 'italic',
+                        source: '*Hello*',
+                        children: {
+                            type: 'text',
+                            source: 'Hello',
+                            content: 'Hello',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: ',',
+                        content: ',',
+                    },
+                    {
+                        type: 'lineBreak',
+                        source: '  \n',
+                    },
+                    {
+                        type: 'text',
+                        source: 'world!',
+                        content: 'world!',
+                    },
+                ],
+            },
+        },
+        'hard line break in an emphasis': {
+            input: '*Hello,  \nworld*!',
+            output: {
+                type: 'fragment',
+                source: '*Hello,  \nworld*!',
+                children: [
+                    {
+                        type: 'italic',
+                        source: '*Hello,  \nworld*',
+                        children: {
+                            type: 'fragment',
+                            source: 'Hello,  \nworld',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'Hello,',
+                                    content: 'Hello,',
+                                },
+                                {
+                                    type: 'lineBreak',
+                                    source: '  \n',
+                                },
+                                {
+                                    type: 'text',
+                                    source: 'world',
+                                    content: 'world',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break in a link': {
+            input: '[Hello,  \nworld](a)!',
+            output: {
+                type: 'fragment',
+                source: '[Hello,  \nworld](a)!',
+                children: [
+                    {
+                        type: 'link',
+                        source: '[Hello,  \nworld](a)',
+                        href: 'a',
+                        children: {
+                            type: 'fragment',
+                            source: 'Hello,  \nworld',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'Hello,',
+                                    content: 'Hello,',
+                                },
+                                {
+                                    type: 'lineBreak',
+                                    source: '  \n',
+                                },
+                                {
+                                    type: 'text',
+                                    source: 'world',
+                                    content: 'world',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break at the start of a link': {
+            input: '[  \nworld](a)!',
+            output: {
+                type: 'fragment',
+                source: '[  \nworld](a)!',
+                children: [
+                    {
+                        type: 'link',
+                        source: '[  \nworld](a)',
+                        href: 'a',
+                        children: {
+                            type: 'fragment',
+                            source: '  \nworld',
+                            children: [
+                                {
+                                    type: 'lineBreak',
+                                    source: '  \n',
+                                },
+                                {
+                                    type: 'text',
+                                    source: 'world',
+                                    content: 'world',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break at the end of a link': {
+            input: '[Hello,\\\n](a)!',
+            output: {
+                type: 'fragment',
+                source: '[Hello,\\\n](a)!',
+                children: [
+                    {
+                        type: 'link',
+                        source: '[Hello,\\\n](a)',
+                        href: 'a',
+                        children: {
+                            type: 'fragment',
+                            source: 'Hello,\\\n',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'Hello,',
+                                    content: 'Hello,',
+                                },
+                                {
+                                    type: 'lineBreak',
+                                    source: '\\\n',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'hard line break in an image': {
+            input: '![Hello,  \nworld](a)',
+            output: {
+                type: 'image',
+                source: '![Hello,  \nworld](a)',
+                src: 'a',
+                alt: 'Hello,\nworld',
+            },
+        },
+        'soft line break after spaces': {
+            input: 'Hello, \nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello, \nworld!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'soft line break before spaces': {
+            input: 'Hello,\n   world!',
+            output: {
+                type: 'text',
+                source: 'Hello,\n   world!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'soft line break before a tab': {
+            input: 'Hello,\n\tworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\n\tworld!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'soft line break after a tab': {
+            input: 'Hello,\t\nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\t\nworld!',
+                content: 'Hello,\t\nworld!',
+            },
+        },
+        'soft line break after a space and a tab': {
+            input: 'Hello,  \t\nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,  \t\nworld!',
+                content: 'Hello,  \t\nworld!',
+            },
+        },
+        'soft line break after a tab and a space': {
+            input: 'Hello,\t \nworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\t \nworld!',
+                content: 'Hello,\t\nworld!',
+            },
+        },
+        'soft line break of a carriage return': {
+            input: 'Hello,\rworld!',
+            output: {
+                type: 'text',
+                source: 'Hello,\rworld!',
+                content: 'Hello,\nworld!',
+            },
+        },
+        'spaces at the end': {
+            input: 'Hello, world!  ',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'spaces and tabs at the end': {
+            input: 'Hello, world! \t ',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'backslash at the end': {
+            input: 'Hello, world!\\',
+            output: {
+                type: 'text',
+                source: 'Hello, world!\\',
+                content: 'Hello, world!\\',
+            },
+        },
+        'backslash before a line ending at the end': {
+            input: 'Hello, world!\\\n',
+            output: {
+                type: 'text',
+                source: 'Hello, world!\\',
+                content: 'Hello, world!\\',
+            },
+        },
+        'spaces before a line ending at the end': {
+            input: 'Hello, world!  \n',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'spaces at the start': {
+            input: '   Hello, world!',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'backslash before a blank line': {
+            input: 'Hello,\\\n\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\\\n\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,\\',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,\\',
+                                content: 'Hello,\\',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'spaces before a blank line': {
+            input: 'Hello,  \n\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,  \n\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,  ',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'spaces and tabs before a blank line': {
+            input: 'Hello, \t\n\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, \t\n\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello, \t',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'blank line of spaces': {
+            input: 'Hello,\n   \nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\n   \nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'blank line of tabs': {
+            input: 'Hello,\n\t\t\nworld!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\n\t\t\nworld!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'blank lines of spaces before a paragraph': {
+            input: 'Hello,\n \n  \n   world!',
+            output: {
+                type: 'fragment',
+                source: 'Hello,\n \n  \n   world!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello,',
+                                content: 'Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!',
+                                content: 'world!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'paragraph after blank lines of spaces': {
+            input: '  \n \t\nHello, world!',
+            output: {
+                type: 'text',
+                source: 'Hello, world!',
+                content: 'Hello, world!',
+            },
+        },
+        'inline code across indented lines': {
+            input: '`Hello,\n   world!`',
+            output: {
+                type: 'code',
+                source: '`Hello,\n   world!`',
+                content: 'Hello, world!',
+            },
+        },
+        'inline code with spaces before a line ending': {
+            input: '`Hello,  \nworld!`',
+            output: {
+                type: 'code',
+                source: '`Hello,  \nworld!`',
+                content: 'Hello,   world!',
+            },
+        },
+        'inline code with a tab before a line ending': {
+            input: '`Hello,\t\n\tworld!`',
+            output: {
+                type: 'code',
+                source: '`Hello,\t\n\tworld!`',
+                content: 'Hello,\t world!',
+            },
+        },
+        'inline code across a blank line of spaces': {
+            input: '`Hello,\n  \nworld!`',
+            output: {
+                type: 'fragment',
+                source: '`Hello,\n  \nworld!`',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '`Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '`Hello,',
+                                content: '`Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world!`',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world!`',
+                                content: 'world!`',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with a title across indented lines': {
+            input: '[Hello](a "x\n   y")',
+            output: {
+                type: 'link',
+                source: '[Hello](a "x\n   y")',
+                href: 'a',
+                title: 'x\ny',
+                children: {
+                    type: 'text',
+                    source: 'Hello',
+                    content: 'Hello',
+                },
+            },
+        },
+        'link with a title across a blank line of spaces': {
+            input: '[Hello](a "x\n  \ny")',
+            output: {
+                type: 'fragment',
+                source: '[Hello](a "x\n  \ny")',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '[Hello](a "x',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '[Hello](a "x',
+                                content: '[Hello](a "x',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'y")',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'y")',
+                                content: 'y")',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with a destination after an indented line': {
+            input: '[Hello](\n   a)',
+            output: {
+                type: 'link',
+                source: '[Hello](\n   a)',
+                href: 'a',
+                children: {
+                    type: 'text',
+                    source: 'Hello',
+                    content: 'Hello',
+                },
+            },
+        },
+        'link across a blank line of spaces': {
+            input: '[Hello,\n  \nworld](a)',
+            output: {
+                type: 'fragment',
+                source: '[Hello,\n  \nworld](a)',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '[Hello,',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '[Hello,',
+                                content: '[Hello,',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'world](a)',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'world](a)',
+                                content: 'world](a)',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'non-breaking spaces around a paragraph': {
+            input: ' Hello, world! ',
+            output: {
+                type: 'text',
+                source: ' Hello, world! ',
+                content: ' Hello, world! ',
             },
         },
         strike: {
@@ -650,6 +2051,114 @@ describe('A Markdown parser function', () => {
                         content: '!',
                     },
                 ],
+            },
+        },
+        'strike with single tildes': {
+            input: 'Hello, ~world~!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ~world~!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'strike',
+                        source: '~world~',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'strike with tildes of different lengths': {
+            input: 'Hello, ~~world~!',
+            output: {
+                type: 'text',
+                source: 'Hello, ~~world~!',
+                content: 'Hello, ~~world~!',
+            },
+        },
+        'strike with three tildes': {
+            input: 'Hello, ~~~world~~~!',
+            output: {
+                type: 'text',
+                source: 'Hello, ~~~world~~~!',
+                content: 'Hello, ~~~world~~~!',
+            },
+        },
+        'italic next to a tilde': {
+            input: 'Hello, *world~*!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, *world~*!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*world~*',
+                        children: {
+                            type: 'text',
+                            source: 'world~',
+                            content: 'world~',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'strike around tildes of different lengths': {
+            input: 'Hello, ~~a ~b~~ c~~!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ~~a ~b~~ c~~!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'strike',
+                        source: '~~a ~b~~ c~~',
+                        children: {
+                            type: 'text',
+                            source: 'a ~b~~ c',
+                            content: 'a ~b~~ c',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'emphasis between tildes of different lengths': {
+            input: 'Hello, ~a *b c~~ d* e!',
+            output: {
+                type: 'text',
+                source: 'Hello, ~a *b c~~ d* e!',
+                content: 'Hello, ~a *b c~~ d* e!',
             },
         },
         'strike with start delimited escaped': {
@@ -763,9 +2272,25 @@ describe('A Markdown parser function', () => {
         'code with end delimited escaped (single backtick)': {
             input: 'Hello, `world\\`!',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: 'Hello, `world\\`!',
-                content: 'Hello, `world`!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`world\\`',
+                        content: 'world\\',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
             },
         },
         'code with escaped backtick (single backtick)': {
@@ -781,13 +2306,13 @@ describe('A Markdown parser function', () => {
                     },
                     {
                         type: 'code',
-                        source: '`wor\\`ld`',
-                        content: 'wor`ld',
+                        source: '`wor\\`',
+                        content: 'wor\\',
                     },
                     {
                         type: 'text',
-                        source: '!',
-                        content: '!',
+                        source: 'ld`!',
+                        content: 'ld`!',
                     },
                 ],
             },
@@ -843,25 +2368,9 @@ describe('A Markdown parser function', () => {
         'code with start delimited escaped (double backtick)': {
             input: 'Hello, \\``world``!',
             output: {
-                type: 'fragment',
+                type: 'text',
                 source: 'Hello, \\``world``!',
-                children: [
-                    {
-                        type: 'text',
-                        source: 'Hello, \\`',
-                        content: 'Hello, `',
-                    },
-                    {
-                        type: 'code',
-                        source: '`world`',
-                        content: 'world',
-                    },
-                    {
-                        type: 'text',
-                        source: '`!',
-                        content: '`!',
-                    },
-                ],
+                content: 'Hello, ``world``!',
             },
         },
         'code with end delimited escaped (double backtick)': {
@@ -872,13 +2381,13 @@ describe('A Markdown parser function', () => {
                 children: [
                     {
                         type: 'text',
-                        source: 'Hello, `',
-                        content: 'Hello, `',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
                     },
                     {
                         type: 'code',
-                        source: '`world\\``',
-                        content: 'world`',
+                        source: '``world\\``',
+                        content: 'world\\',
                     },
                     {
                         type: 'text',
@@ -902,7 +2411,7 @@ describe('A Markdown parser function', () => {
                     {
                         type: 'code',
                         source: '``wor\\`ld``',
-                        content: 'wor`ld',
+                        content: 'wor\\`ld',
                     },
                     {
                         type: 'text',
@@ -936,12 +2445,142 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'code with a carriage return and a line feed': {
+            input: 'Hello, `a\r\nb`!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `a\r\nb`!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`a\r\nb`',
+                        content: 'a b',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'code with unclosed backticks': {
+            input: 'Hello, ``a`!',
+            output: {
+                type: 'text',
+                source: 'Hello, ``a`!',
+                content: 'Hello, ``a`!',
+            },
+        },
+        'code holding backticks between spaces': {
+            input: 'Hello, `` `a` ``!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `` `a` ``!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`` `a` ``',
+                        content: '`a`',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'code of spaces': {
+            input: 'Hello, `  `!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `  `!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`  `',
+                        content: '  ',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'code with different numbers of backticks': {
+            input: 'Hello, `a` ```b```!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, `a` ```b```!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`a`',
+                        content: 'a',
+                    },
+                    {
+                        type: 'text',
+                        source: ' ',
+                        content: ' ',
+                    },
+                    {
+                        type: 'code',
+                        source: '```b```',
+                        content: 'b',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
         'code with newline': {
             input: 'Hello, `\nworld`!',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: 'Hello, `\nworld`!',
-                content: 'Hello, `\nworld`!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '`\nworld`',
+                        content: ' world',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
             },
         },
         link: {
@@ -1002,12 +2641,28 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
-        'fenced code (unsupported)': {
+        'code with three backticks': {
             input: 'Hello, ```world```!',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: 'Hello, ```world```!',
-                content: 'Hello, ```world```!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'code',
+                        source: '```world```',
+                        content: 'world',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
             },
         },
         'fenced code unbalanced (unsupported)': {
@@ -1389,6 +3044,1520 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'link with spaces and line endings around its destination': {
+            input: 'Hello, [world]( \n https://croct.com \n )!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world]( \n https://croct.com \n )!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world]( \n https://croct.com \n )',
+                        href: 'https://croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a carriage return and a line feed before its destination': {
+            input: 'Hello, [world](\r\nhttps://croct.com)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](\r\nhttps://croct.com)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](\r\nhttps://croct.com)',
+                        href: 'https://croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a destination in angle brackets': {
+            input: 'Hello, [world](<https://croct.com/a b>)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](<https://croct.com/a b>)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](<https://croct.com/a b>)',
+                        href: 'https://croct.com/a b',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an angle bracket in angle brackets': {
+            input: 'Hello, [world](<1<2>)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<1<2>)!',
+                content: 'Hello, [world](<1<2>)!',
+            },
+        },
+        'link with a line ending in angle brackets': {
+            input: 'Hello, [world](<1\n2>)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<1\n2>)!',
+                content: 'Hello, [world](<1\n2>)!',
+            },
+        },
+        'link with an escaped angle bracket': {
+            input: 'Hello, [world](<a\\>b>)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](<a\\>b>)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](<a\\>b>)',
+                        href: 'a>b',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with unclosed angle brackets': {
+            input: 'Hello, [world](<a)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<a)!',
+                content: 'Hello, [world](<a)!',
+            },
+        },
+        'link with parentheses in its destination': {
+            input: 'Hello, [world](a(b)c)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a(b)c)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a(b)c)',
+                        href: 'a(b)c',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with unbalanced parentheses': {
+            input: 'Hello, [world](a(b)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](a(b)!',
+                content: 'Hello, [world](a(b)!',
+            },
+        },
+        'link with escaped parentheses': {
+            input: 'Hello, [world](a\\(b)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a\\(b)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a\\(b)',
+                        href: 'a(b',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an empty destination': {
+            input: 'Hello, [world]()!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world]()!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world]()',
+                        href: '',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with no destination': {
+            input: 'Hello, [world](',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](',
+                content: 'Hello, [world](',
+            },
+        },
+        'link with a title in single quotes': {
+            input: 'Hello, [world](a \'title\')!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a \'title\')!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a \'title\')',
+                        href: 'a',
+                        title: 'title',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a title in parentheses': {
+            input: 'Hello, [world](a (title))!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a (title))!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a (title))',
+                        href: 'a',
+                        title: 'title',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an opening parenthesis in a title in parentheses': {
+            input: 'Hello, [world](a (ti(tle))!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](a (ti(tle))!',
+                content: 'Hello, [world](a (ti(tle))!',
+            },
+        },
+        'link with an escaped quote in its title': {
+            input: 'Hello, [world](a "ti\\"tle")!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a "ti\\"tle")!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[world](a "ti\\"tle")',
+                        href: 'a',
+                        title: 'ti"tle',
+                        children: {
+                            type: 'text',
+                            source: 'world',
+                            content: 'world',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with a title not closed before the parenthesis': {
+            input: 'Hello, [world](a "title)!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](a "title)!',
+                content: 'Hello, [world](a "title)!',
+            },
+        },
+        'link with a title across paragraphs': {
+            input: 'Hello, [world](a "ti\n\ntle")!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [world](a "ti\n\ntle")!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello, [world](a "ti',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello, [world](a "ti',
+                                content: 'Hello, [world](a "ti',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'tle")!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'tle")!',
+                                content: 'tle")!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with a title right after its destination': {
+            input: 'Hello, [world](<1>"title")!',
+            output: {
+                type: 'text',
+                source: 'Hello, [world](<1>"title")!',
+                content: 'Hello, [world](<1>"title")!',
+            },
+        },
+        'link in a link': {
+            input: 'Hello, [a [b](c) d](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a [b](c) d](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, [a ',
+                        content: 'Hello, [a ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[b](c)',
+                        href: 'c',
+                        children: {
+                            type: 'text',
+                            source: 'b',
+                            content: 'b',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: ' d](e)!',
+                        content: ' d](e)!',
+                    },
+                ],
+            },
+        },
+        'brackets in the text of a link': {
+            input: 'Hello, [a [b] c](d)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a [b] c](d)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a [b] c](d)',
+                        href: 'd',
+                        children: {
+                            type: 'text',
+                            source: 'a [b] c',
+                            content: 'a [b] c',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'image in a link': {
+            input: 'Hello, [![a](b)](c)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [![a](b)](c)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[![a](b)](c)',
+                        href: 'c',
+                        children: {
+                            type: 'image',
+                            source: '![a](b)',
+                            src: 'b',
+                            alt: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link in an image': {
+            input: 'Hello, ![a [b](c)](d)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, ![a [b](c)](d)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'image',
+                        source: '![a [b](c)](d)',
+                        src: 'd',
+                        alt: 'a b',
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link in an image in a link': {
+            input: 'Hello, [![a [b](c)](d)](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [![a [b](c)](d)](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, [',
+                        content: 'Hello, [',
+                    },
+                    {
+                        type: 'image',
+                        source: '![a [b](c)](d)',
+                        src: 'd',
+                        alt: 'a b',
+                    },
+                    {
+                        type: 'text',
+                        source: '](e)!',
+                        content: '](e)!',
+                    },
+                ],
+            },
+        },
+        'link in what an image in a link points to': {
+            input: 'Hello, [![a](b[c](d))](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [![a](b[c](d))](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[![a](b[c](d))](e)',
+                        href: 'e',
+                        children: {
+                            type: 'image',
+                            source: '![a](b[c](d))',
+                            src: 'b[c](d)',
+                            alt: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with text across lines': {
+            input: 'Hello, [wor\nld](a)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [wor\nld](a)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[wor\nld](a)',
+                        href: 'a',
+                        children: {
+                            type: 'text',
+                            source: 'wor\nld',
+                            content: 'wor\nld',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with an escaped bracket in its text': {
+            input: 'Hello, [a\\]b](c)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a\\]b](c)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a\\]b](c)',
+                        href: 'c',
+                        children: {
+                            type: 'text',
+                            source: 'a\\]b',
+                            content: 'a]b',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link after an escaped exclamation mark': {
+            input: 'Hello, \\![a](b)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, \\![a](b)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, \\!',
+                        content: 'Hello, !',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a](b)',
+                        href: 'b',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link in inline code in a link': {
+            input: 'Hello, [a `[b](c)` d](e)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [a `[b](c)` d](e)!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Hello, ',
+                        content: 'Hello, ',
+                    },
+                    {
+                        type: 'link',
+                        source: '[a `[b](c)` d](e)',
+                        href: 'e',
+                        children: {
+                            type: 'fragment',
+                            source: 'a `[b](c)` d',
+                            children: [
+                                {
+                                    type: 'text',
+                                    source: 'a ',
+                                    content: 'a ',
+                                },
+                                {
+                                    type: 'code',
+                                    source: '`[b](c)`',
+                                    content: '[b](c)',
+                                },
+                                {
+                                    type: 'text',
+                                    source: ' d',
+                                    content: ' d',
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'link with text across paragraphs': {
+            input: 'Hello, [wor\n\nld](a)!',
+            output: {
+                type: 'fragment',
+                source: 'Hello, [wor\n\nld](a)!',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'Hello, [wor',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'Hello, [wor',
+                                content: 'Hello, [wor',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'ld](a)!',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'ld](a)!',
+                                content: 'ld](a)!',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'autolink to a URI': {
+            input: 'Visit <https://croct.com>!',
+            output: {
+                type: 'fragment',
+                source: 'Visit <https://croct.com>!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Visit ',
+                        content: 'Visit ',
+                    },
+                    {
+                        type: 'link',
+                        source: '<https://croct.com>',
+                        href: 'https://croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'https://croct.com',
+                            content: 'https://croct.com',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'autolink to an email address': {
+            input: 'Write to <hello@croct.com>!',
+            output: {
+                type: 'fragment',
+                source: 'Write to <hello@croct.com>!',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'Write to ',
+                        content: 'Write to ',
+                    },
+                    {
+                        type: 'link',
+                        source: '<hello@croct.com>',
+                        href: 'mailto:hello@croct.com',
+                        children: {
+                            type: 'text',
+                            source: 'hello@croct.com',
+                            content: 'hello@croct.com',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '!',
+                        content: '!',
+                    },
+                ],
+            },
+        },
+        'autolink with the mailto scheme': {
+            input: '<mailto:hello@croct.com>',
+            output: {
+                type: 'link',
+                source: '<mailto:hello@croct.com>',
+                href: 'mailto:hello@croct.com',
+                children: {
+                    type: 'text',
+                    source: 'mailto:hello@croct.com',
+                    content: 'mailto:hello@croct.com',
+                },
+            },
+        },
+        'autolink with an uppercase scheme': {
+            input: '<HTTPS://CROCT.COM>',
+            output: {
+                type: 'link',
+                source: '<HTTPS://CROCT.COM>',
+                href: 'HTTPS://CROCT.COM',
+                children: {
+                    type: 'text',
+                    source: 'HTTPS://CROCT.COM',
+                    content: 'HTTPS://CROCT.COM',
+                },
+            },
+        },
+        'autolink with nothing after its scheme': {
+            input: '<ab:>',
+            output: {
+                type: 'link',
+                source: '<ab:>',
+                href: 'ab:',
+                children: {
+                    type: 'text',
+                    source: 'ab:',
+                    content: 'ab:',
+                },
+            },
+        },
+        'autolink with pluses, periods and hyphens in its scheme': {
+            input: '<a+b.c-d:x>',
+            output: {
+                type: 'link',
+                source: '<a+b.c-d:x>',
+                href: 'a+b.c-d:x',
+                children: {
+                    type: 'text',
+                    source: 'a+b.c-d:x',
+                    content: 'a+b.c-d:x',
+                },
+            },
+        },
+        'autolink with the longest scheme': {
+            input: '<abcdefghijklmnopqrstuvwxyzabcdef:x>',
+            output: {
+                type: 'link',
+                source: '<abcdefghijklmnopqrstuvwxyzabcdef:x>',
+                href: 'abcdefghijklmnopqrstuvwxyzabcdef:x',
+                children: {
+                    type: 'text',
+                    source: 'abcdefghijklmnopqrstuvwxyzabcdef:x',
+                    content: 'abcdefghijklmnopqrstuvwxyzabcdef:x',
+                },
+            },
+        },
+        'angle brackets with too long a scheme': {
+            input: '<abcdefghijklmnopqrstuvwxyzabcdefg:x>',
+            output: {
+                type: 'text',
+                source: '<abcdefghijklmnopqrstuvwxyzabcdefg:x>',
+                content: '<abcdefghijklmnopqrstuvwxyzabcdefg:x>',
+            },
+        },
+        'angle brackets with a scheme of one letter': {
+            input: '<a:b>',
+            output: {
+                type: 'text',
+                source: '<a:b>',
+                content: '<a:b>',
+            },
+        },
+        'angle brackets with a scheme starting with a digit': {
+            input: '<1a:x>',
+            output: {
+                type: 'text',
+                source: '<1a:x>',
+                content: '<1a:x>',
+            },
+        },
+        'angle brackets with a space in a URI': {
+            input: '<ab:c d>',
+            output: {
+                type: 'text',
+                source: '<ab:c d>',
+                content: '<ab:c d>',
+            },
+        },
+        'angle brackets with a line ending in a URI': {
+            input: '<https://a\nb>',
+            output: {
+                type: 'text',
+                source: '<https://a\nb>',
+                content: '<https://a\nb>',
+            },
+        },
+        'angle brackets with a control character in a URI': {
+            input: '<https://ab>',
+            output: {
+                type: 'text',
+                source: '<https://ab>',
+                content: '<https://ab>',
+            },
+        },
+        'angle brackets with an angle bracket in a URI': {
+            input: '<https://a<1>',
+            output: {
+                type: 'text',
+                source: '<https://a<1>',
+                content: '<https://a<1>',
+            },
+        },
+        'angle brackets left open': {
+            input: '<https://a',
+            output: {
+                type: 'text',
+                source: '<https://a',
+                content: '<https://a',
+            },
+        },
+        'autolink with a non-breaking space': {
+            input: '<https://a b>',
+            output: {
+                type: 'link',
+                source: '<https://a b>',
+                href: 'https://a b',
+                children: {
+                    type: 'text',
+                    source: 'https://a b',
+                    content: 'https://a b',
+                },
+            },
+        },
+        'autolink with a backslash': {
+            input: '<https://a\\*b>',
+            output: {
+                type: 'link',
+                source: '<https://a\\*b>',
+                href: 'https://a\\*b',
+                children: {
+                    type: 'text',
+                    source: 'https://a\\*b',
+                    content: 'https://a\\*b',
+                },
+            },
+        },
+        'autolink with a backslash before its closing bracket': {
+            input: '<https://a\\>b>',
+            output: {
+                type: 'fragment',
+                source: '<https://a\\>b>',
+                children: [
+                    {
+                        type: 'link',
+                        source: '<https://a\\>',
+                        href: 'https://a\\',
+                        children: {
+                            type: 'text',
+                            source: 'https://a\\',
+                            content: 'https://a\\',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: 'b>',
+                        content: 'b>',
+                    },
+                ],
+            },
+        },
+        'escaped autolink': {
+            input: '\\<https://a>',
+            output: {
+                type: 'text',
+                source: '\\<https://a>',
+                content: '<https://a>',
+            },
+        },
+        'autolink in angle brackets': {
+            input: '<<https://a>>',
+            output: {
+                type: 'fragment',
+                source: '<<https://a>>',
+                children: [
+                    {
+                        type: 'text',
+                        source: '<',
+                        content: '<',
+                    },
+                    {
+                        type: 'link',
+                        source: '<https://a>',
+                        href: 'https://a',
+                        children: {
+                            type: 'text',
+                            source: 'https://a',
+                            content: 'https://a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '>',
+                        content: '>',
+                    },
+                ],
+            },
+        },
+        'autolink with delimiters of emphasis': {
+            input: '*<https://a*b>*',
+            output: {
+                type: 'italic',
+                source: '*<https://a*b>*',
+                children: {
+                    type: 'link',
+                    source: '<https://a*b>',
+                    href: 'https://a*b',
+                    children: {
+                        type: 'text',
+                        source: 'https://a*b',
+                        content: 'https://a*b',
+                    },
+                },
+            },
+        },
+        'autolink in inline code': {
+            input: '`<https://a`>`',
+            output: {
+                type: 'fragment',
+                source: '`<https://a`>`',
+                children: [
+                    {
+                        type: 'code',
+                        source: '`<https://a`',
+                        content: '<https://a',
+                    },
+                    {
+                        type: 'text',
+                        source: '>`',
+                        content: '>`',
+                    },
+                ],
+            },
+        },
+        'inline code in an autolink': {
+            input: '<https://a`b>`',
+            output: {
+                type: 'fragment',
+                source: '<https://a`b>`',
+                children: [
+                    {
+                        type: 'link',
+                        source: '<https://a`b>',
+                        href: 'https://a`b',
+                        children: {
+                            type: 'text',
+                            source: 'https://a`b',
+                            content: 'https://a`b',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '`',
+                        content: '`',
+                    },
+                ],
+            },
+        },
+        'autolink in a link': {
+            input: '[a <https://b> c](d)',
+            output: {
+                type: 'link',
+                source: '[a <https://b> c](d)',
+                href: 'd',
+                children: {
+                    type: 'fragment',
+                    source: 'a <https://b> c',
+                    children: [
+                        {
+                            type: 'text',
+                            source: 'a ',
+                            content: 'a ',
+                        },
+                        {
+                            type: 'link',
+                            source: '<https://b>',
+                            href: 'https://b',
+                            children: {
+                                type: 'text',
+                                source: 'https://b',
+                                content: 'https://b',
+                            },
+                        },
+                        {
+                            type: 'text',
+                            source: ' c',
+                            content: ' c',
+                        },
+                    ],
+                },
+            },
+        },
+        'autolink over the end of the text of a link': {
+            input: '[x<https://a](b)>',
+            output: {
+                type: 'fragment',
+                source: '[x<https://a](b)>',
+                children: [
+                    {
+                        type: 'text',
+                        source: '[x',
+                        content: '[x',
+                    },
+                    {
+                        type: 'link',
+                        source: '<https://a](b)>',
+                        href: 'https://a](b)',
+                        children: {
+                            type: 'text',
+                            source: 'https://a](b)',
+                            content: 'https://a](b)',
+                        },
+                    },
+                ],
+            },
+        },
+        'autolink with a closing bracket in a link': {
+            input: '[<https://a]>](b)',
+            output: {
+                type: 'link',
+                source: '[<https://a]>](b)',
+                href: 'b',
+                children: {
+                    type: 'link',
+                    source: '<https://a]>',
+                    href: 'https://a]',
+                    children: {
+                        type: 'text',
+                        source: 'https://a]',
+                        content: 'https://a]',
+                    },
+                },
+            },
+        },
+        'autolink as what a link points to': {
+            input: '[a](<https://b>)',
+            output: {
+                type: 'link',
+                source: '[a](<https://b>)',
+                href: 'https://b',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'autolink in an image': {
+            input: '![a <b@c.d>](e)',
+            output: {
+                type: 'image',
+                source: '![a <b@c.d>](e)',
+                src: 'e',
+                alt: 'a b@c.d',
+            },
+        },
+        'autolink to an email address with every character allowed': {
+            input: '<a!#$%&\'*+/=?^_`{|}~-@b.c>',
+            output: {
+                type: 'link',
+                source: '<a!#$%&\'*+/=?^_`{|}~-@b.c>',
+                href: 'mailto:a!#$%&\'*+/=?^_`{|}~-@b.c',
+                children: {
+                    type: 'text',
+                    source: 'a!#$%&\'*+/=?^_`{|}~-@b.c',
+                    content: 'a!#$%&\'*+/=?^_`{|}~-@b.c',
+                },
+            },
+        },
+        'autolink to an email address with periods and hyphens': {
+            input: '<a.b-c@d-e.f>',
+            output: {
+                type: 'link',
+                source: '<a.b-c@d-e.f>',
+                href: 'mailto:a.b-c@d-e.f',
+                children: {
+                    type: 'text',
+                    source: 'a.b-c@d-e.f',
+                    content: 'a.b-c@d-e.f',
+                },
+            },
+        },
+        'autolink to an email address without a period': {
+            input: '<a@b>',
+            output: {
+                type: 'link',
+                source: '<a@b>',
+                href: 'mailto:a@b',
+                children: {
+                    type: 'text',
+                    source: 'a@b',
+                    content: 'a@b',
+                },
+            },
+        },
+        'autolink to an email address with the longest label': {
+            input: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c>',
+            output: {
+                type: 'link',
+                source: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c>',
+                href: 'mailto:a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c',
+                children: {
+                    type: 'text',
+                    source: 'a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c',
+                    content: 'a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl.c',
+                },
+            },
+        },
+        'angle brackets with too long a label': {
+            input: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm.c>',
+            output: {
+                type: 'text',
+                source: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm.c>',
+                content: '<a@bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm.c>',
+            },
+        },
+        'angle brackets with a label starting with a hyphen': {
+            input: '<a@-b.c>',
+            output: {
+                type: 'text',
+                source: '<a@-b.c>',
+                content: '<a@-b.c>',
+            },
+        },
+        'angle brackets with a label ending with a hyphen': {
+            input: '<a@b-.c>',
+            output: {
+                type: 'text',
+                source: '<a@b-.c>',
+                content: '<a@b-.c>',
+            },
+        },
+        'angle brackets with an empty label': {
+            input: '<a@b..c>',
+            output: {
+                type: 'text',
+                source: '<a@b..c>',
+                content: '<a@b..c>',
+            },
+        },
+        'angle brackets with a domain ending with a period': {
+            input: '<a@b.c.>',
+            output: {
+                type: 'text',
+                source: '<a@b.c.>',
+                content: '<a@b.c.>',
+            },
+        },
+        'angle brackets with an underscore in a domain': {
+            input: '<a@b_c.d>',
+            output: {
+                type: 'text',
+                source: '<a@b_c.d>',
+                content: '<a@b_c.d>',
+            },
+        },
+        'angle brackets with nothing before an at sign': {
+            input: '<@b.c>',
+            output: {
+                type: 'text',
+                source: '<@b.c>',
+                content: '<@b.c>',
+            },
+        },
+        'angle brackets with a parenthesis before an at sign': {
+            input: '<a(b@c.d>',
+            output: {
+                type: 'text',
+                source: '<a(b@c.d>',
+                content: '<a(b@c.d>',
+            },
+        },
+        'italic between curly quotes': {
+            input: '“_hello_”',
+            output: {
+                type: 'fragment',
+                source: '“_hello_”',
+                children: [
+                    {
+                        type: 'text',
+                        source: '“',
+                        content: '“',
+                    },
+                    {
+                        type: 'italic',
+                        source: '_hello_',
+                        children: {
+                            type: 'text',
+                            source: 'hello',
+                            content: 'hello',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '”',
+                        content: '”',
+                    },
+                ],
+            },
+        },
+        'italic before a dash': {
+            input: '_a_—',
+            output: {
+                type: 'fragment',
+                source: '_a_—',
+                children: [
+                    {
+                        type: 'italic',
+                        source: '_a_',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                ],
+            },
+        },
+        'italic after a dash': {
+            input: '—_a_',
+            output: {
+                type: 'fragment',
+                source: '—_a_',
+                children: [
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                    {
+                        type: 'italic',
+                        source: '_a_',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                ],
+            },
+        },
+        'underscores between symbols in a word': {
+            input: 'a_€_b',
+            output: {
+                type: 'text',
+                source: 'a_€_b',
+                content: 'a_€_b',
+            },
+        },
+        'italic between guillemets': {
+            input: '«*a*»',
+            output: {
+                type: 'fragment',
+                source: '«*a*»',
+                children: [
+                    {
+                        type: 'text',
+                        source: '«',
+                        content: '«',
+                    },
+                    {
+                        type: 'italic',
+                        source: '*a*',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '»',
+                        content: '»',
+                    },
+                ],
+            },
+        },
+        'strikethrough of a symbol between letters': {
+            input: 'a~€~b',
+            output: {
+                type: 'fragment',
+                source: 'a~€~b',
+                children: [
+                    {
+                        type: 'text',
+                        source: 'a',
+                        content: 'a',
+                    },
+                    {
+                        type: 'strike',
+                        source: '~€~',
+                        children: {
+                            type: 'text',
+                            source: '€',
+                            content: '€',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: 'b',
+                        content: 'b',
+                    },
+                ],
+            },
+        },
+        'strikethrough between dashes': {
+            input: '—~a~—',
+            output: {
+                type: 'fragment',
+                source: '—~a~—',
+                children: [
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                    {
+                        type: 'strike',
+                        source: '~a~',
+                        children: {
+                            type: 'text',
+                            source: 'a',
+                            content: 'a',
+                        },
+                    },
+                    {
+                        type: 'text',
+                        source: '—',
+                        content: '—',
+                    },
+                ],
+            },
+        },
+        'link with a title across a carriage return and a line feed': {
+            input: '[a](b "x\r\ny")',
+            output: {
+                type: 'link',
+                source: '[a](b "x\r\ny")',
+                href: 'b',
+                title: 'x\ny',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'link with a title across a carriage return': {
+            input: '[a](b "x\ry")',
+            output: {
+                type: 'link',
+                source: '[a](b "x\ry")',
+                href: 'b',
+                title: 'x\ny',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'link with a backslash before a blank line in its title': {
+            input: '[a](b "x\\\n\ny")',
+            output: {
+                type: 'fragment',
+                source: '[a](b "x\\\n\ny")',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '[a](b "x\\',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '[a](b "x\\',
+                                content: '[a](b "x\\',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'y")',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'y")',
+                                content: 'y")',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'link with an escaped quote before a line ending in its title': {
+            input: '[a](b "x\\"\ny")',
+            output: {
+                type: 'link',
+                source: '[a](b "x\\"\ny")',
+                href: 'b',
+                title: 'x"\ny',
+                children: {
+                    type: 'text',
+                    source: 'a',
+                    content: 'a',
+                },
+            },
+        },
+        'emphasis between a letter and a guillemet': {
+            input: 'a*«b*',
+            output: {
+                type: 'text',
+                source: 'a*«b*',
+                content: 'a*«b*',
+            },
+        },
         'image with formatted text': {
             input: 'Hello, ![**world**](image.png)!',
             output: {
@@ -1404,7 +4573,7 @@ describe('A Markdown parser function', () => {
                         type: 'image',
                         source: '![**world**](image.png)',
                         src: 'image.png',
-                        alt: '**world**',
+                        alt: 'world',
                     },
                     {
                         type: 'text',
@@ -1532,8 +4701,8 @@ describe('A Markdown parser function', () => {
             input: '[a](b '.repeat(100),
             output: {
                 type: 'text',
-                source: '[a](b '.repeat(100),
-                content: '[a](b '.repeat(100),
+                source: '[a](b '.repeat(100).slice(0, -1),
+                content: '[a](b '.repeat(100).slice(0, -1),
             },
         },
         'headings of every level': {
@@ -2498,6 +5667,1267 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'indented code': {
+            input: '    const a = 1;',
+            output: {
+                type: 'codeBlock',
+                source: '    const a = 1;',
+                content: 'const a = 1;',
+            },
+        },
+        'indented code with blank lines between and after': {
+            input: '    a\n\n      b\n\n\nc',
+            output: {
+                type: 'fragment',
+                source: '    a\n\n      b\n\n\nc',
+                children: [
+                    {
+                        type: 'codeBlock',
+                        source: '    a\n\n      b',
+                        content: 'a\n\n  b',
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'indented code indented with a tab': {
+            input: '\ta',
+            output: {
+                type: 'codeBlock',
+                source: '\ta',
+                content: 'a',
+            },
+        },
+        'indented code after a paragraph and a blank line': {
+            input: 'a\n\n    b',
+            output: {
+                type: 'fragment',
+                source: 'a\n\n    b',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a',
+                                content: 'a',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'codeBlock',
+                        source: '    b',
+                        content: 'b',
+                    },
+                ],
+            },
+        },
+        'indented line continuing a paragraph': {
+            input: 'a\n    b',
+            output: {
+                type: 'text',
+                source: 'a\n    b',
+                content: 'a\nb',
+            },
+        },
+        'indented line continuing the paragraph of a quote': {
+            input: '>a\n    b',
+            output: {
+                type: 'quote',
+                source: '>a\n    b',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a\n    b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n    b',
+                                content: 'a\nb',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'indented code in a list item': {
+            input: '- a\n\n      b',
+            output: {
+                type: 'unorderedList',
+                source: '- a\n\n      b',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '- a\n\n      b',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'a',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a',
+                                        content: 'a',
+                                    },
+                                ],
+                            },
+                            {
+                                type: 'codeBlock',
+                                source: '    b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'indented code in a quote': {
+            input: '>     a\nb',
+            output: {
+                type: 'fragment',
+                source: '>     a\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>     a',
+                        children: [
+                            {
+                                type: 'codeBlock',
+                                source: '    a',
+                                content: 'a',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line that would underline the paragraph of a quote': {
+            input: '>a\n--',
+            output: {
+                type: 'quote',
+                source: '>a\n--',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a\n--',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n--',
+                                content: 'a\n--',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy equals signs after the paragraph of a quote': {
+            input: '>a\n===',
+            output: {
+                type: 'quote',
+                source: '>a\n===',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a\n===',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n===',
+                                content: 'a\n===',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy lines after the paragraph of a quote': {
+            input: '>a\n--\nb',
+            output: {
+                type: 'quote',
+                source: '>a\n--\nb',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a\n--\nb',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n--\nb',
+                                content: 'a\n--\nb',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line that would underline the paragraph of a list item': {
+            input: '- a\n--',
+            output: {
+                type: 'unorderedList',
+                source: '- a\n--',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '- a\n--',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n--',
+                                content: 'a\n--',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'empty nested quotes before text': {
+            input: 'a\n>>>\na',
+            output: {
+                type: 'fragment',
+                source: 'a\n>>>\na',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a',
+                                content: 'a',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'quote',
+                        source: '>>>',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '>>',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '>',
+                                        children: [
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'a',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a',
+                                content: 'a',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in a quote before text': {
+            input: '> # h\nb',
+            output: {
+                type: 'fragment',
+                source: '> # h\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> # h',
+                        children: [
+                            {
+                                type: 'heading',
+                                source: '# h',
+                                level: 1,
+                                children: {
+                                    type: 'text',
+                                    source: 'h',
+                                    content: 'h',
+                                },
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in a list item before text': {
+            input: '- # h\nb',
+            output: {
+                type: 'fragment',
+                source: '- # h\nb',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- # h',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- # h',
+                                children: [
+                                    {
+                                        type: 'heading',
+                                        source: '# h',
+                                        level: 1,
+                                        children: {
+                                            type: 'text',
+                                            source: 'h',
+                                            content: 'h',
+                                        },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'fence in a quote before text': {
+            input: '> ```\nb',
+            output: {
+                type: 'fragment',
+                source: '> ```\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> ```',
+                        children: [
+                            {
+                                type: 'codeBlock',
+                                source: '```',
+                                content: '',
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'unclosed fence before a final line ending': {
+            input: '```\na\n',
+            output: {
+                type: 'codeBlock',
+                source: '```\na',
+                content: 'a',
+            },
+        },
+        'unclosed fence before blank lines': {
+            input: '```\n\n',
+            output: {
+                type: 'codeBlock',
+                source: '```\n',
+                content: '',
+            },
+        },
+        'heading in a nested quote before text': {
+            input: '>>a\n>>--\nb',
+            output: {
+                type: 'fragment',
+                source: '>>a\n>>--\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>>a\n>>--',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '>a\n>>--',
+                                children: [
+                                    {
+                                        type: 'heading',
+                                        source: 'a\n>>--',
+                                        level: 2,
+                                        children: {
+                                            type: 'text',
+                                            source: 'a',
+                                            content: 'a',
+                                        },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line after the paragraph of a nested quote': {
+            input: '>>a\nb',
+            output: {
+                type: 'quote',
+                source: '>>a\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>a\nb',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'a\nb',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a\nb',
+                                        content: 'a\nb',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line after a list item in a quote': {
+            input: '> - a\nb',
+            output: {
+                type: 'quote',
+                source: '> - a\nb',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- a\nb',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- a\nb',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a\nb',
+                                        content: 'a\nb',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy lines of a nested quote within the outer one': {
+            input: '>>a\n>=\na',
+            output: {
+                type: 'quote',
+                source: '>>a\n>=\na',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>a\n>=\na',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'a\n>=\na',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a\n>=\na',
+                                        content: 'a\n=\na',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line that would underline a list item in a quote': {
+            input: '>- a\n>  --\nb',
+            output: {
+                type: 'quote',
+                source: '>- a\n>  --\nb',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- a\n>  --\nb',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- a\n>  --\nb',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a\n>  --\nb',
+                                        content: 'a\n--\nb',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in a list item in a quote before text': {
+            input: '> - a\n>   --\nc',
+            output: {
+                type: 'fragment',
+                source: '> - a\n>   --\nc',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - a\n>   --',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- a\n>   --',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- a\n>   --',
+                                        children: [
+                                            {
+                                                type: 'heading',
+                                                source: 'a\n>   --',
+                                                level: 2,
+                                                children: {
+                                                    type: 'text',
+                                                    source: 'a',
+                                                    content: 'a',
+                                                },
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in an ordered list item in a quote before text': {
+            input: '> 1. a\n>    ==\nc',
+            output: {
+                type: 'fragment',
+                source: '> 1. a\n>    ==\nc',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> 1. a\n>    ==',
+                        children: [
+                            {
+                                type: 'orderedList',
+                                source: '1. a\n>    ==',
+                                start: 1,
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '1. a\n>    ==',
+                                        children: [
+                                            {
+                                                type: 'heading',
+                                                source: 'a\n>    ==',
+                                                level: 1,
+                                                children: {
+                                                    type: 'text',
+                                                    source: 'a',
+                                                    content: 'a',
+                                                },
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'heading in a quote in a list item in a quote before text': {
+            input: '> - > a\n>   > --\nc',
+            output: {
+                type: 'fragment',
+                source: '> - > a\n>   > --\nc',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - > a\n>   > --',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- > a\n>   > --',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- > a\n>   > --',
+                                        children: [
+                                            {
+                                                type: 'quote',
+                                                source: '> a\n>   > --',
+                                                children: [
+                                                    {
+                                                        type: 'heading',
+                                                        source: 'a\n>   > --',
+                                                        level: 2,
+                                                        children: {
+                                                            type: 'text',
+                                                            source: 'a',
+                                                            content: 'a',
+                                                        },
+                                                    },
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'c',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'c',
+                                content: 'c',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy lines of a quote in a list item in a quote': {
+            input: '> - > a\n>   --\nc',
+            output: {
+                type: 'quote',
+                source: '> - > a\n>   --\nc',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- > a\n>   --\nc',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- > a\n>   --\nc',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '> a\n>   --\nc',
+                                        children: [
+                                            {
+                                                type: 'paragraph',
+                                                source: 'a\n>   --\nc',
+                                                children: [
+                                                    {
+                                                        type: 'text',
+                                                        source: 'a\n>   --\nc',
+                                                        content: 'a\n--\nc',
+                                                    },
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'empty list item continuing the paragraph of a quote': {
+            input: '>->\n>*\na',
+            output: {
+                type: 'quote',
+                source: '>->\n>*\na',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: '->\n>*\na',
+                        children: [
+                            {
+                                type: 'text',
+                                source: '->\n>*\na',
+                                content: '->\n*\na',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'list item counting from 2 continuing the paragraph of a quote': {
+            input: '>a\n>2. b\nc',
+            output: {
+                type: 'quote',
+                source: '>a\n>2. b\nc',
+                children: [
+                    {
+                        type: 'paragraph',
+                        source: 'a\n>2. b\nc',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'a\n>2. b\nc',
+                                content: 'a\n2. b\nc',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'empty list item after a lazy line of a quote': {
+            input: '> a\n*',
+            output: {
+                type: 'fragment',
+                source: '> a\n*',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> a',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'a',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a',
+                                        content: 'a',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'unorderedList',
+                        source: '*',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '*',
+                                children: [
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'paragraph after a heading in a list item in a quote': {
+            input: '> - # h\n>     b\nc',
+            output: {
+                type: 'quote',
+                source: '> - # h\n>     b\nc',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- # h\n>     b\nc',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- # h\n>     b\nc',
+                                children: [
+                                    {
+                                        type: 'heading',
+                                        source: '# h',
+                                        level: 1,
+                                        children: {
+                                            type: 'text',
+                                            source: 'h',
+                                            content: 'h',
+                                        },
+                                    },
+                                    {
+                                        type: 'text',
+                                        source: 'b\nc',
+                                        content: 'b\nc',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'paragraph after a blank line in a list item in a quote': {
+            input: '> - a\n>\n>     b\nc',
+            output: {
+                type: 'quote',
+                source: '> - a\n>\n>     b\nc',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- a\n>\n>     b\nc',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- a\n>\n>     b\nc',
+                                children: [
+                                    {
+                                        type: 'paragraph',
+                                        source: 'a',
+                                        children: [
+                                            {
+                                                type: 'text',
+                                                source: 'a',
+                                                content: 'a',
+                                            },
+                                        ],
+                                    },
+                                    {
+                                        type: 'paragraph',
+                                        source: '  b\nc',
+                                        children: [
+                                            {
+                                                type: 'text',
+                                                source: 'b\nc',
+                                                content: 'b\nc',
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'fence in a list item in a quote before text': {
+            input: '> - ```\n>   a\nb',
+            output: {
+                type: 'fragment',
+                source: '> - ```\n>   a\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - ```\n>   a',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- ```\n>   a',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- ```\n>   a',
+                                        children: [
+                                            {
+                                                type: 'codeBlock',
+                                                source: '```\n>   a',
+                                                content: 'a',
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'fence closed in a list item in a quote before text': {
+            input: '> - ```\n>   a\n>   ```\nb',
+            output: {
+                type: 'fragment',
+                source: '> - ```\n>   a\n>   ```\nb',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '> - ```\n>   a\n>   ```',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '- ```\n>   a\n>   ```',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '- ```\n>   a\n>   ```',
+                                        children: [
+                                            {
+                                                type: 'codeBlock',
+                                                source: '```\n>   a\n>   ```',
+                                                content: 'a',
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line indented as a quote in a list item in a quote': {
+            input: '> - a\n    > ',
+            output: {
+                type: 'quote',
+                source: '> - a\n    > ',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- a\n    > ',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- a\n    > ',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'a\n    >',
+                                        content: 'a\n>',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'lazy line indented as a rule in a list item in a quote': {
+            input: '> 1) b\n    ---',
+            output: {
+                type: 'quote',
+                source: '> 1) b\n    ---',
+                children: [
+                    {
+                        type: 'orderedList',
+                        source: '1) b\n    ---',
+                        start: 1,
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '1) b\n    ---',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'b\n    ---',
+                                        content: 'b\n---',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'unclosed fence in a list item before blank lines': {
+            input: '- ```\n\n\n',
+            output: {
+                type: 'unorderedList',
+                source: '- ```\n\n',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '- ```\n\n',
+                        children: [
+                            {
+                                type: 'codeBlock',
+                                source: '```\n\n',
+                                content: '\n',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'unclosed fence in a list item before blank lines and text': {
+            input: '- ```\n\n\nb',
+            output: {
+                type: 'fragment',
+                source: '- ```\n\n\nb',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- ```\n\n',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- ```\n\n',
+                                children: [
+                                    {
+                                        type: 'codeBlock',
+                                        source: '```\n\n',
+                                        content: '\n',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'paragraph',
+                        source: 'b',
+                        children: [
+                            {
+                                type: 'text',
+                                source: 'b',
+                                content: 'b',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'unclosed fence in a quote in a list item before a blank line and an item': {
+            input: '- > ~~~\n\n- b',
+            output: {
+                type: 'unorderedList',
+                source: '- > ~~~\n\n- b',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '- > ~~~',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '> ~~~',
+                                children: [
+                                    {
+                                        type: 'codeBlock',
+                                        source: '~~~',
+                                        content: '',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'listItem',
+                        source: '- b',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'b',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'quote after a tab in nested quotes': {
+            input: '>>>> \t>',
+            output: {
+                type: 'quote',
+                source: '>>>> \t>',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>>> \t>',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '>> \t>',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '> \t>',
+                                        children: [
+                                            {
+                                                type: 'quote',
+                                                source: '\t>',
+                                                children: [
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'quote indented by a tab and spaces in nested quotes': {
+            input: '>>>\t  >',
+            output: {
+                type: 'quote',
+                source: '>>>\t  >',
+                children: [
+                    {
+                        type: 'quote',
+                        source: '>>\t  >',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '>\t  >',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '  >',
+                                        children: [
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'list item indented by spaces and a tab in a list item': {
+            input: '-\t\n  \t-',
+            output: {
+                type: 'unorderedList',
+                source: '-\t\n  \t-',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '-\t\n  \t-',
+                        children: [
+                            {
+                                type: 'unorderedList',
+                                source: '\t-',
+                                items: [
+                                    {
+                                        type: 'listItem',
+                                        source: '\t-',
+                                        children: [
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        'quotes after a tab in a list item in a quote': {
+            input: '>- >  \t>',
+            output: {
+                type: 'quote',
+                source: '>- >  \t>',
+                children: [
+                    {
+                        type: 'unorderedList',
+                        source: '- >  \t>',
+                        items: [
+                            {
+                                type: 'listItem',
+                                source: '- >  \t>',
+                                children: [
+                                    {
+                                        type: 'quote',
+                                        source: '>  \t>',
+                                        children: [
+                                            {
+                                                type: 'quote',
+                                                source: ' \t>',
+                                                children: [
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
         'a list item set far from its marker': {
             input: '-     Far',
             output: {
@@ -2509,8 +6939,8 @@ describe('A Markdown parser function', () => {
                         source: '-     Far',
                         children: [
                             {
-                                type: 'text',
-                                source: 'Far',
+                                type: 'codeBlock',
+                                source: '    Far',
                                 content: 'Far',
                             },
                         ],
@@ -2748,7 +7178,7 @@ describe('A Markdown parser function', () => {
                 type: 'codeBlock',
                 source: '```j\\s\ncode\n```',
                 content: 'code',
-                language: 'js',
+                language: 'j\\s',
             },
         },
         'an indented code block fence': {
@@ -2875,12 +7305,23 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
-        'triple backticks within a line as text': {
+        'triple backticks within a line as inline code': {
             input: '```code``` here',
             output: {
-                type: 'text',
+                type: 'fragment',
                 source: '```code``` here',
-                content: '```code``` here',
+                children: [
+                    {
+                        type: 'code',
+                        source: '```code```',
+                        content: 'code',
+                    },
+                    {
+                        type: 'text',
+                        source: ' here',
+                        content: ' here',
+                    },
+                ],
             },
         },
         rules: {
@@ -3109,20 +7550,54 @@ describe('A Markdown parser function', () => {
     });
 
     it('should read nodes nested too deep as text', () => {
-        let node = parse(`${'['.repeat(101)}\\*a${'](u)'.repeat(101)}`);
+        const markdown = `${'!['.repeat(101)}a${'](u)'.repeat(101)}`;
+
+        // Each image is described by the one it holds, but for the deepest, which is read as text
+        expect(parse(markdown)).toEqual({
+            type: 'image',
+            source: markdown,
+            src: 'u',
+            alt: '![a](u)',
+        });
+    });
+
+    it('should read emphases nested too deep as text', () => {
+        const node = parse(`${'*'.repeat(202)}a${'*'.repeat(202)}`);
+
+        expect(node.type).toBe('fragment');
+
+        if (node.type !== 'fragment') {
+            return;
+        }
+
+        const [before, emphasis, after] = node.children;
+
+        let inner = emphasis;
         let depth = 0;
 
-        while (node.type === 'link') {
-            node = node.children;
+        while (inner.type === 'bold') {
+            inner = inner.children;
             depth++;
         }
 
         expect(depth).toBe(100);
 
-        expect(node).toEqual({
+        expect(inner).toEqual({
             type: 'text',
-            source: '[\\*a](u)',
-            content: '[*a](u)',
+            source: 'a',
+            content: 'a',
+        });
+
+        expect(before).toEqual({
+            type: 'text',
+            source: '**',
+            content: '**',
+        });
+
+        expect(after).toEqual({
+            type: 'text',
+            source: '**',
+            content: '**',
         });
     });
 
@@ -3197,7 +7672,7 @@ describe('A Markdown parser function', () => {
         ],
         [
             '\\A\\B\\C',
-            'ABC',
+            '\\A\\B\\C',
         ],
         [
             '\\\\\\',
@@ -3209,7 +7684,7 @@ describe('A Markdown parser function', () => {
         ],
         [
             'ABC\\D',
-            'ABCD',
+            'ABC\\D',
         ],
         [
             'Not escaped',

@@ -18,6 +18,9 @@ export function parse(markdown: string, options: ParsingOptions = {}): MarkdownN
     return MarkdownParser.parse(markdown);
 }
 
+/**
+ * Returns the given text without the backslashes that escape ASCII punctuation, as the spec reads it.
+ */
 export function unescape(input: string): string {
     if (!input.includes('\\')) {
         // Optimization for cases where there are no escape sequences
@@ -29,7 +32,7 @@ export function unescape(input: string): string {
     for (let index = 0; index < input.length; index++) {
         const char = input[index];
 
-        if (char === '\\' && index + 1 < input.length) {
+        if (char === '\\' && isPunctuation(input[index + 1])) {
             text += input[++index];
 
             continue;
@@ -39,6 +42,27 @@ export function unescape(input: string): string {
     }
 
     return text;
+}
+
+/**
+ * The ASCII punctuation, which a backslash escapes.
+ */
+const PUNCTUATION = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
+
+/**
+ * Tells whether the given character is ASCII punctuation, like a period or an asterisk.
+ */
+function isPunctuation(char: string | undefined): boolean {
+    return char !== undefined && PUNCTUATION.has(char);
+}
+
+/**
+ * Tells whether the given character is a space or a control character, or none.
+ *
+ * Such a character ends the destination of a link.
+ */
+function isBreak(char: string | undefined): boolean {
+    return char === undefined || char <= ' ' || char === '\x7f';
 }
 
 /**
@@ -56,6 +80,133 @@ type SourceMap = {
     positions: number[],
 };
 
+/**
+ * A part of the inline content of a paragraph or of the text of a link.
+ *
+ * The parts are linked in the order of the text, as emphases take the place of the parts they hold.
+ */
+type Part = {
+    /**
+     * The node the part holds, which is text for a run of delimiters of emphasis.
+     */
+    node: MarkdownNode,
+
+    /**
+     * Where the part starts in what is read.
+     */
+    start: number,
+
+    /**
+     * Where the part ends in what is read, past its last character.
+     */
+    end: number,
+
+    /**
+     * How deep the nodes of the part nest, which none may past the deepest allowed.
+     */
+    height: number,
+
+    /**
+     * The part after it, or -1 for none.
+     */
+    next: number,
+};
+
+/**
+ * A run of delimiters of emphasis that may open or close one, as the spec reads it.
+ */
+type Run = {
+    /**
+     * The part that holds the run, which is text but for its delimiters matched.
+     */
+    part: number,
+
+    /**
+     * The delimiter the run is made of, an asterisk, an underscore or a tilde.
+     */
+    char: string,
+
+    /**
+     * The delimiters the run has, which tells, by the rule of three, which runs may match.
+     */
+    size: number,
+
+    /**
+     * The delimiters not matched yet.
+     */
+    length: number,
+
+    /**
+     * Whether the run may open an emphasis.
+     */
+    opens: boolean,
+
+    /**
+     * Whether the run may close an emphasis.
+     */
+    closes: boolean,
+
+    /**
+     * The run before it that may still match, or -1 for none.
+     */
+    previous: number,
+
+    /**
+     * The run after it that may still match, or -1 for none.
+     */
+    next: number,
+};
+
+/**
+ * A link or an image, read past the text of the link or the description of the image.
+ */
+type Link = {
+    /**
+     * Where the link ends, past its closing parenthesis.
+     */
+    end: number,
+
+    /**
+     * Where the text of the link ends, at its closing bracket.
+     */
+    textEnd: number,
+
+    /**
+     * Where the destination of the link starts, past the angle bracket it may be written in.
+     */
+    destinationStart: number,
+
+    /**
+     * Where the destination of the link ends, at the angle bracket it may be written in.
+     */
+    destinationEnd: number,
+
+    /**
+     * Where the title of the link starts, past its opening quote, or -1 for none.
+     */
+    titleStart: number,
+
+    /**
+     * Where the title of the link ends, at its closing quote, or -1 for none.
+     */
+    titleEnd: number,
+};
+
+/**
+ * Where the nodes of a text end, and what its links point to.
+ */
+type NodeBounds = {
+    /**
+     * Where each node ends, by the position it starts at.
+     */
+    ends: Map<number, number>,
+
+    /**
+     * The links and images, by the position they start at.
+     */
+    links: Map<number, Link>,
+};
+
 class MarkdownParser {
     private readonly chars: string[];
 
@@ -66,57 +217,95 @@ class MarkdownParser {
      */
     private readonly ends: Map<number, number>;
 
+    /**
+     * The links and images, by the position they start at.
+     */
+    private readonly links: Map<number, Link>;
+
     private index = 0;
 
     private depth = 0;
 
-    private static readonly NEWLINE = ['\r\n', '\r', '\n'];
-
-    private static readonly NEW_PARAGRAPH = MarkdownParser.NEWLINE
-        .flatMap(prefix => MarkdownParser.NEWLINE.map(suffix => prefix + suffix))
-        // A carriage return followed by a line feed is a single newline
-        .filter(newlines => newlines !== '\r\n');
-
-    /**
-     * The texts that end the content of a node, which may hold other nodes.
-     */
-    private static readonly NODE_ENDINGS = ['*', '**', '_', '~~', ']'];
-
-    /**
-     * The texts that end the plain parts of a node, like the content of inline code.
-     */
-    private static readonly TEXT_ENDINGS = ['`', '``', ']', ')', '"'];
-
     /**
      * The characters that may start a node, end what is read or escape another character.
      */
-    private static readonly SPECIAL_CHARS = '*_~`![])"\\\r\n';
+    private static readonly SPECIAL_CHARS = '*_~`![]<\\\r\n';
 
-    private constructor(input: string, map: SourceMap | null) {
-        this.chars = [...input];
-        this.map = map ?? MarkdownParser.createSourceMap(input, this.chars);
-        this.ends = MarkdownParser.findEnds(this.chars);
+    /**
+     * The characters an email address may hold before its at sign, besides letters and digits.
+     */
+    private static readonly EMAIL_CHARS = ".!#$%&'*+/=?^_`{|}~-";
+
+    /**
+     * The characters of the delimiters of emphasis, which are read in runs.
+     */
+    private static readonly DELIMITERS = '*_~';
+
+    private constructor(chars: string[], map: SourceMap, bounds: NodeBounds) {
+        this.chars = chars;
+        this.map = map;
+        this.ends = bounds.ends;
+        this.links = bounds.links;
     }
 
     /**
-     * Parses the given text into a tree of nodes.
+     * Parses the given Markdown into a tree of nodes, reading it as paragraphs.
      *
-     * The nodes have their source in the Markdown the map gives, if any, like a paragraph of
-     * a quote, whose source reads with the quote's markers.
+     * As the spec reads paragraphs, each line is read without the spaces and tabs it starts with,
+     * and the text without the blank lines before it, nor the whitespace it ends with.
      */
-    public static parse(input: string, map: SourceMap | null = null): MarkdownNode {
-        return new MarkdownParser(input, map).parseNext();
+    public static parse(markdown: string): MarkdownNode {
+        const chars: string[] = [];
+        const positions: number[] = [];
+
+        let position = 0;
+        let lineStart = true;
+
+        for (const char of markdown) {
+            const lineEnding = MarkdownParser.isLineEnding(char);
+
+            if (!lineStart || (char !== ' ' && char !== '\t' && (!lineEnding || chars.length > 0))) {
+                // A carriage return alone is read as a line feed, so that it can't make one line ending
+                // with a line feed after the spaces and tabs of a blank line
+                chars.push(char === '\r' && markdown[position + 1] !== '\n' ? '\n' : char);
+                positions.push(position);
+                lineStart = lineEnding;
+            }
+
+            position += char.length;
+        }
+
+        while (chars.length > 0 && ' \t\r\n'.includes(chars[chars.length - 1])) {
+            chars.pop();
+        }
+
+        positions.length = chars.length;
+
+        return MarkdownParser.parseInline(chars, {markdown: markdown, positions: positions});
     }
 
-    private parseNext(end: string = ''): MarkdownNode {
-        const root: MarkdownNode<'fragment'> = {
-            type: 'fragment',
-            children: [],
-            source: '',
-        };
+    /**
+     * Parses the given characters of a paragraph into a tree of nodes.
+     *
+     * The nodes have their source in the Markdown the map gives, like a paragraph of a quote, whose
+     * source reads with the quote's markers. The lines start past their spaces and tabs, and the
+     * paragraph ends past its whitespace.
+     */
+    public static parseInline(chars: string[], map: SourceMap): MarkdownNode {
+        return new MarkdownParser(chars, map, MarkdownParser.findBounds(chars)).parseNext();
+    }
 
+    /**
+     * Parses what comes next, up to the given position, like the end of the text of a link.
+     *
+     * The emphases of each paragraph are found once it is read, as the spec matches their
+     * delimiters from the first that may close one.
+     */
+    private parseNext(stop: number = -1): MarkdownNode {
         const startIndex = this.index;
+        const paragraphs: Array<MarkdownNode<'paragraph'>> = [];
 
+        let inlines = this.createInlines();
         let text = '';
 
         let paragraphStartIndex = this.index;
@@ -134,7 +323,7 @@ class MarkdownParser {
                 continue;
             }
 
-            if (char === '\\' && this.index + 1 < this.length) {
+            if (char === '\\' && isPunctuation(this.chars[this.index + 1])) {
                 text += this.chars[this.index + 1];
 
                 this.advance(2);
@@ -142,118 +331,152 @@ class MarkdownParser {
                 continue;
             }
 
-            if (end !== '' && (this.matches(end) || this.matches(...MarkdownParser.NEWLINE))) {
+            if (this.index === stop) {
                 break;
             }
 
-            if (this.matches(...MarkdownParser.NEW_PARAGRAPH)) {
-                const paragraphEndIndex = this.index;
+            // A line ending, or a backslash before one, ends the paragraph or breaks the line
+            const lineEnding = char === '\\' ? this.index + 1 : this.index;
+            const nextLine = MarkdownParser.isLineEnding(this.chars[lineEnding])
+                ? MarkdownParser.skipLineEnding(this.chars, lineEnding)
+                : -1;
 
-                while (MarkdownParser.NEWLINE.includes(this.current)) {
-                    this.advance();
+            // As lines are read without the spaces and tabs they start with, a blank line is empty,
+            // and a backslash before one is text
+            const blank = nextLine >= 0 && MarkdownParser.isLineEnding(this.chars[nextLine]);
+
+            if (nextLine >= 0 && (char !== '\\' || !blank)) {
+                let textEndIndex = this.index;
+
+                // The spaces a line ends with are not part of it, nor the tabs a paragraph ends with
+                while (
+                    char !== '\\'
+                    && (this.chars[textEndIndex - 1] === ' ' || (blank && this.chars[textEndIndex - 1] === '\t'))
+                ) {
+                    textEndIndex--;
                 }
 
-                if (text !== '' || root.children.length > 0) {
-                    let paragraph: MarkdownNode = root.children[root.children.length - 1];
+                text = text.slice(0, text.length - this.index + textEndIndex);
 
-                    if (paragraph?.type !== 'paragraph') {
-                        paragraph = {
-                            type: 'paragraph',
-                            children: root.children,
-                            source: '',
-                        };
+                if (blank) {
+                    inlines.pushText(text, textStartIndex, textEndIndex);
+                    text = '';
 
-                        root.children = [paragraph];
-                    }
-
-                    paragraph.source = this.getSource(paragraphStartIndex, paragraphEndIndex);
-
-                    if (text !== '') {
-                        paragraph.children.push({
-                            type: 'text',
-                            content: text,
-                            source: this.getSource(textStartIndex, paragraphEndIndex),
-                        });
-
-                        text = '';
-                    }
-
-                    root.children.push({
+                    paragraphs.push({
                         type: 'paragraph',
-                        children: [],
-                        source: '',
+                        children: inlines.close(),
+                        source: this.getSource(paragraphStartIndex, this.index),
                     });
+
+                    this.seek(nextLine);
+
+                    while (MarkdownParser.isLineEnding(this.current)) {
+                        this.advance();
+                    }
+
+                    inlines = this.createInlines();
+                    paragraphStartIndex = this.index;
+                    textStartIndex = this.index;
+
+                    continue;
                 }
 
-                paragraphStartIndex = this.index;
-                textStartIndex = this.index;
+                // Two spaces or more before a line ending, or a backslash, make a hard break
+                if (char === '\\' || this.index - textEndIndex > 1) {
+                    inlines.pushText(text, textStartIndex, textEndIndex);
+                    inlines.push(
+                        {
+                            type: 'lineBreak',
+                            source: this.getSource(textEndIndex, nextLine),
+                        },
+                        textEndIndex,
+                        nextLine,
+                    );
+
+                    text = '';
+                    textStartIndex = nextLine;
+                } else {
+                    text += '\n';
+                }
+
+                this.seek(nextLine);
 
                 continue;
             }
 
             const nodeStartIndex = this.index;
-            const node = this.parseCurrent();
 
-            if (node === null) {
-                text += this.current;
+            if (MarkdownParser.DELIMITERS.includes(char)) {
+                while (this.current === char) {
+                    this.advance();
+                }
 
-                this.advance();
+                inlines.pushText(text, textStartIndex, nodeStartIndex);
+                inlines.pushRun(char, nodeStartIndex, this.index);
+                text = '';
+
+                textStartIndex = this.index;
 
                 continue;
             }
 
-            let parent = root.children[root.children.length - 1];
+            const node = this.parseCurrent();
 
-            if (parent?.type !== 'paragraph') {
-                parent = root;
+            if (node === null) {
+                // A string of backticks that opens no code is text as a whole
+                do {
+                    text += this.current;
+
+                    this.advance();
+                } while (char === '`' && this.current === '`');
+
+                continue;
             }
 
-            if (text !== '') {
-                parent.children.push({
-                    type: 'text',
-                    content: text,
-                    source: this.getSource(textStartIndex, nodeStartIndex),
-                });
-            }
-
+            inlines.pushText(text, textStartIndex, nodeStartIndex);
+            inlines.push(node, nodeStartIndex, this.index);
             text = '';
 
             textStartIndex = this.index;
-
-            parent.children.push(node);
         }
 
-        if (text !== '') {
-            let parent = root.children[root.children.length - 1];
+        inlines.pushText(text, textStartIndex, this.index);
 
-            if (parent?.type !== 'paragraph') {
-                parent = root;
-            }
+        const children = inlines.close();
 
-            parent.children.push({
-                type: 'text',
-                content: text,
-                source: this.getSource(textStartIndex, this.index),
-            });
+        if (paragraphs.length === 0) {
+            return children.length === 1
+                ? children[0]
+                : {
+                    type: 'fragment',
+                    children: children,
+                    source: this.getSource(startIndex, this.index),
+                };
         }
 
-        const lastNode = root.children[root.children.length - 1];
+        paragraphs.push({
+            type: 'paragraph',
+            children: children,
+            source: this.getSource(paragraphStartIndex, this.index),
+        });
 
-        if (lastNode?.type === 'paragraph') {
-            if (lastNode.children.length === 0) {
-                root.children.pop();
-            } else {
-                lastNode.source = this.getSource(paragraphStartIndex, this.index);
-            }
-        }
+        // A paragraph is only read where another follows, so there are two or more
+        return {
+            type: 'fragment',
+            children: paragraphs,
+            source: this.getSource(startIndex, this.index),
+        };
+    }
 
-        if (root.children.length === 1) {
-            return root.children[0];
-        }
-
-        root.source = this.getSource(startIndex, this.index);
-
-        return root;
+    /**
+     * Returns where the inline content of a paragraph or of the text of a link is read into.
+     */
+    private createInlines(): InlineSequence {
+        return new InlineSequence(
+            this.chars,
+            (start, end) => this.getSource(start, end),
+            MAX_NESTING - this.depth,
+        );
     }
 
     private parseCurrent(): MarkdownNode | null {
@@ -274,7 +497,7 @@ class MarkdownParser {
         if (this.depth < MAX_NESTING) {
             this.depth++;
 
-            node = this.parseNode(source);
+            node = this.parseNode(source, end);
 
             this.depth--;
         }
@@ -285,107 +508,89 @@ class MarkdownParser {
     }
 
     /**
-     * Parses the node at the current position, which is known to end, with the given source.
+     * Parses the node at the current position, which ends at the given position, with the given source.
      */
-    private parseNode(source: string): MarkdownNode {
-        const char = this.current;
+    private parseNode(source: string, end: number): MarkdownNode {
+        const link = this.links.get(this.index);
 
-        switch (char) {
-            case '*':
-            case '_': {
-                const delimiter = this.matches('**') ? '**' : char;
-
-                this.advance(delimiter.length);
-
-                return {
-                    type: delimiter.length === 1 ? 'italic' : 'bold',
-                    children: this.parseNext(delimiter),
-                    source: source,
-                };
-            }
-
-            case '~':
-                this.advance(2);
-
-                return {
-                    type: 'strike',
-                    children: this.parseNext('~~'),
-                    source: source,
-                };
-
-            case '`': {
-                const delimiter = this.matches('``') ? '``' : '`';
-
-                this.advance(delimiter.length);
-
-                return {
-                    type: 'code',
-                    content: this.parseText(delimiter).trim(),
-                    source: source,
-                };
-            }
-
-            case '!': {
-                this.advance(2);
-
-                const alt = this.parseText(']');
-
-                this.advance(2);
-
-                return {
-                    type: 'image',
-                    src: this.parseText(')'),
-                    alt: alt,
-                    source: source,
-                };
-            }
-
-            default: {
-                // A link, as no other node starts with another character
-                this.advance();
-
-                const label = this.parseNext(']');
-
-                this.advance(2);
-
-                const href = this.parseText(')', '"');
-                const title = this.match('"') ? this.parseText('"') : undefined;
-
-                return {
-                    type: 'link',
-                    href: href.trim(),
-                    ...(title !== undefined ? {title: title} : {}),
-                    children: label,
-                    source: source,
-                };
-            }
+        if (link !== undefined) {
+            return this.parseLink(source, link);
         }
+
+        return this.current === '<' ? MarkdownParser.parseAutolink(source) : this.parseCode(source, end);
     }
 
-    private parseText(...end: string[]): string {
+    /**
+     * Parses the inline code at the current position, which ends at the given position.
+     */
+    private parseCode(source: string, end: number): MarkdownNode {
+        let length = 1;
+
+        while (this.chars[this.index + length] === '`') {
+            length++;
+        }
+
+        // The code is read as written, with each line ending as a space
+        const content = this.readLines(this.index + length, end - length, ' ');
+
+        // A space at both ends, which lets code start or end with a backtick, isn't part of it,
+        // unless the code is all spaces
+        const padded = content.startsWith(' ') && content.endsWith(' ') && content.split(' ').join('') !== '';
+
+        return {
+            type: 'code',
+            content: padded ? content.slice(1, -1) : content,
+            source: source,
+        };
+    }
+
+    /**
+     * Parses the link or the image at the current position.
+     *
+     * The text of a link is read as what it holds, while an image is described by its text alone.
+     */
+    private parseLink(source: string, link: Link): MarkdownNode {
+        const image = this.current === '!';
+
+        this.advance(image ? 2 : 1);
+
+        const content = this.parseNext(link.textEnd);
+        const destination = unescape(this.chars.slice(link.destinationStart, link.destinationEnd).join(''));
+        const title = link.titleStart < 0
+            ? {}
+            : {title: unescape(this.readLines(link.titleStart, link.titleEnd, '\n'))};
+
+        if (image) {
+            return {
+                type: 'image',
+                src: destination,
+                alt: MarkdownParser.readText(content),
+                ...title,
+                source: source,
+            };
+        }
+
+        return {
+            type: 'link',
+            href: destination,
+            ...title,
+            children: content,
+            source: source,
+        };
+    }
+
+    /**
+     * Returns the characters between the given positions, with each line ending as the given text.
+     */
+    private readLines(start: number, end: number, lineEnding: string): string {
         let text = '';
 
-        while (!this.done) {
-            const char = this.current;
+        for (let index = start; index < end; index++) {
+            const char = this.chars[index];
 
-            if (char === '\\' && this.index + 1 < this.length) {
-                text += this.chars[this.index + 1];
-
-                this.advance(2);
-
-                continue;
+            if (char !== '\r' || this.chars[index + 1] !== '\n') {
+                text += MarkdownParser.isLineEnding(char) ? lineEnding : char;
             }
-
-            if (
-                MarkdownParser.SPECIAL_CHARS.includes(char)
-                && (this.matches(...end) || this.matches(...MarkdownParser.NEWLINE))
-            ) {
-                break;
-            }
-
-            text += char;
-
-            this.advance();
         }
 
         return text;
@@ -411,29 +616,6 @@ class MarkdownParser {
         this.index = index;
     }
 
-    private matches(...lookahead: string[]): boolean {
-        for (const substring of lookahead) {
-            if (MarkdownParser.matchesAt(this.chars, this.index, substring)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Moves past the given text when it comes next, and tells whether it does.
-     */
-    private match(substring: string): boolean {
-        if (!this.matches(substring)) {
-            return false;
-        }
-
-        this.advance(substring.length);
-
-        return true;
-    }
-
     private getSource(start: number, end: number): string {
         if (start === end) {
             return '';
@@ -445,25 +627,6 @@ class MarkdownParser {
     }
 
     /**
-     * Returns the map of a text read from itself.
-     */
-    private static createSourceMap(input: string, chars: string[]): SourceMap {
-        const positions: number[] = [];
-
-        let position = 0;
-
-        for (const char of chars) {
-            positions.push(position);
-            position += char.length;
-        }
-
-        return {
-            markdown: input,
-            positions: positions,
-        };
-    }
-
-    /**
      * Finds where each node ends, from the last position to the first.
      *
      * Where a node ends depends only on what comes after it, so each one is found by looking up
@@ -471,7 +634,7 @@ class MarkdownParser {
      * delimiters, like `[[[`, from being read over and over, and the parser from trying nodes
      * that never end.
      */
-    private static findEnds(chars: string[]): Map<number, number> {
+    private static findBounds(chars: string[]): NodeBounds {
         const {length} = chars;
 
         // Reading stops and nodes start only at special characters, so each position has the slot
@@ -490,138 +653,397 @@ class MarkdownParser {
             }
         }
 
-        // Where reading from each slot stops, for each of the texts that end what is read
-        const nodeStops: Record<string, number[]> = {};
-        const textStops: Record<string, number[]> = {};
+        // From each slot on, where the closing bracket of the text of a link is, past what the text
+        // holds as a whole, like inline code, a link or brackets in pairs, and the first link,
+        // past what holds none, like inline code
+        const bracketStops = new Array<number>(positions.length).fill(length);
+        const linkStarts = new Array<number>(positions.length).fill(length);
 
-        for (const ending of MarkdownParser.NODE_ENDINGS) {
-            nodeStops[ending] = new Array<number>(positions.length).fill(length);
-        }
+        // Where the closest string of backticks after the position being read starts, by its length,
+        // and how many backticks there are from the position on, as a string is read from its end
+        const backtickStrings = new Map<number, number>();
 
-        for (const ending of MarkdownParser.TEXT_ENDINGS) {
-            textStops[ending] = new Array<number>(positions.length).fill(length);
-        }
+        let backticks = 0;
 
-        const findNodeStop = (ending: string, index: number): number => nodeStops[ending][slots[index]];
-        const findTextStop = (ending: string, index: number): number => textStops[ending][slots[index]];
+        // Where the destination of a link that starts at each position ends, which is found for the
+        // whole run of characters a destination may hold at once, as links may start in it
+        const destinationEnds = new Map<number, number>();
 
-        const matches = (index: number, substring: string): boolean => (
-            MarkdownParser.matchesAt(chars, index, substring)
-        );
+        // Returns where the spaces and tabs from the given position end, past one line ending at most
+        const skipSpaces = (start: number): number => {
+            let end = start;
 
-        // Returns the position past the given text when it is at the given position, or -1
-        const close = (index: number, substring: string): number => (
-            matches(index, substring) ? index + substring.length : -1
-        );
-
-        const findEnd = (index: number): number => {
-            const char = chars[index];
-
-            switch (char) {
-                case '*':
-                case '_': {
-                    const delimiter = matches(index, '**') ? '**' : char;
-
-                    return close(findNodeStop(delimiter, index + delimiter.length), delimiter);
-                }
-
-                case '~':
-                    return matches(index, '~~') ? close(findNodeStop('~~', index + 2), '~~') : -1;
-
-                case '`': {
-                    if (matches(index, '```')) {
-                        return -1;
-                    }
-
-                    const delimiter = matches(index, '``') ? '``' : '`';
-                    const end = findTextStop(delimiter, index + delimiter.length);
-
-                    return matches(end, '```') ? -1 : close(end, delimiter);
-                }
-
-                case '!': {
-                    const src = matches(index + 1, '[') ? close(findTextStop(']', index + 2), '](') : -1;
-
-                    return src < 0 ? -1 : close(findTextStop(')', src), ')');
-                }
-
-                case '[': {
-                    const href = close(findNodeStop(']', index + 1), '](');
-
-                    if (href < 0) {
-                        return -1;
-                    }
-
-                    // The target ends at the closing parenthesis or at the title, whichever comes first
-                    const end = Math.min(findTextStop(')', href), findTextStop('"', href));
-
-                    if (!matches(end, '"')) {
-                        return close(end, ')');
-                    }
-
-                    const title = close(findTextStop('"', end + 1), '"');
-
-                    return title < 0 ? -1 : close(title, ')');
-                }
-
-                default:
-                    return -1;
+            while (chars[end] === ' ' || chars[end] === '\t') {
+                end++;
             }
+
+            // The next line is read without the spaces and tabs it starts with
+            return MarkdownParser.isLineEnding(chars[end]) ? MarkdownParser.skipLineEnding(chars, end) : end;
+        };
+
+        // Returns where the destination of a link that starts at the given position ends, or -1
+        // where none can start there
+        const findDestinationEnd = (start: number): number => {
+            if (chars[start] === '<') {
+                // It ends at the first unescaped closing angle bracket, before any line ending or
+                // unescaped opening one
+                for (let index = start + 1; index < length; index++) {
+                    const char = chars[index];
+
+                    if (char === '>') {
+                        return index + 1;
+                    }
+
+                    if (char === '<' || char === '\n' || char === '\r') {
+                        return -1;
+                    }
+
+                    // A backslash escapes the character after it, but for a line ending
+                    if (char === '\\' && chars[index + 1] !== '\n' && chars[index + 1] !== '\r') {
+                        index++;
+                    }
+                }
+
+                return -1;
+            }
+
+            if (start >= length || isBreak(chars[start])) {
+                return -1;
+            }
+
+            return destinationEnds.get(start) ?? readDestinations(start);
+        };
+
+        // Returns where the destination of a link that starts at the given position ends, or -1,
+        // finding it for each position of the run of characters a destination may hold at once
+        //
+        // The run, which no space or control character is part of, is read from its start for its
+        // escapes, and from its end for the first closing parenthesis from each position that closes
+        // none opened after it, where a destination starting there ends, unless one opened is left
+        // unclosed.
+        const readDestinations = (start: number): number => {
+            let first = start;
+            let last = start;
+            let end = -1;
+
+            while (first > 0 && !isBreak(chars[first - 1])) {
+                first--;
+            }
+
+            while (last < length && !isBreak(chars[last])) {
+                last++;
+            }
+
+            const escaped = new Set<number>();
+
+            for (let index = first; index < last; index++) {
+                if (chars[index] === '\\' && isPunctuation(chars[index + 1])) {
+                    escaped.add(++index);
+                }
+            }
+
+            const closings: number[] = [];
+
+            let unclosed = false;
+
+            for (let index = last - 1; index >= first; index--) {
+                if (!escaped.has(index) && chars[index] === ')') {
+                    closings.push(index);
+                } else if (!escaped.has(index) && chars[index] === '(') {
+                    unclosed = closings.pop() === undefined || unclosed;
+                }
+
+                let destinationEnd = last;
+
+                if (closings.length > 0) {
+                    destinationEnd = closings[closings.length - 1];
+                } else if (unclosed) {
+                    destinationEnd = -1;
+                }
+
+                destinationEnds.set(index, destinationEnd);
+
+                if (index === start) {
+                    end = destinationEnd;
+                }
+            }
+
+            return end;
+        };
+
+        // Returns where the title of a link that starts at the given position ends, or -1 where none does
+        const findTitleEnd = (start: number): number => {
+            const opening = chars[start];
+
+            if (opening !== '"' && opening !== "'" && opening !== '(') {
+                return -1;
+            }
+
+            const closing = opening === '(' ? ')' : opening;
+
+            for (let index = start + 1; index < length; index++) {
+                const char = chars[index];
+
+                if (char === closing) {
+                    return index + 1;
+                }
+
+                // A title can't span paragraphs, nor hold an opening parenthesis in parentheses
+                if ((closing === ')' && char === '(') || MarkdownParser.isParagraphBreak(chars, index)) {
+                    return -1;
+                }
+
+                if (char === '\\' && isPunctuation(chars[index + 1])) {
+                    index++;
+                }
+            }
+
+            return -1;
+        };
+
+        // Returns the link that the given closing bracket of its text is followed by, if any
+        const readLink = (textEnd: number): Link | null => {
+            if (chars[textEnd + 1] !== '(') {
+                return null;
+            }
+
+            const destinationStart = skipSpaces(textEnd + 2);
+            const destinationEnd = findDestinationEnd(destinationStart);
+
+            if (destinationEnd < 0) {
+                return null;
+            }
+
+            // A title follows the destination after a space
+            const titleStart = skipSpaces(destinationEnd);
+            const titleEnd = titleStart > destinationEnd ? findTitleEnd(titleStart) : -1;
+            const end = titleEnd < 0 ? titleStart : skipSpaces(titleEnd);
+
+            if (chars[end] !== ')') {
+                return null;
+            }
+
+            // The angle brackets a destination may be written in aren't part of it
+            const bracketed = chars[destinationStart] === '<' ? 1 : 0;
+
+            return {
+                end: end + 1,
+                textEnd: textEnd,
+                destinationStart: destinationStart + bracketed,
+                destinationEnd: destinationEnd - bracketed,
+                titleStart: titleEnd < 0 ? -1 : titleStart + 1,
+                titleEnd: titleEnd < 0 ? -1 : titleEnd - 1,
+            };
         };
 
         const ends = new Map<number, number>();
+        const links = new Map<number, Link>();
+
+        // The last opening bracket read, where its text ends, and the link it starts, which the
+        // exclamation mark before it, if any, makes an image of
+        let textEnd = -1;
+        let link: Link | null = null;
 
         for (let slot = 1; slot < positions.length; slot++) {
             const index = positions[slot];
             const char = chars[index];
 
             // An escaped character is read along with the backslash, as text
-            const escaped = char === '\\' && index + 1 < length;
-            const newline = char === '\r' || char === '\n';
+            const escaped = char === '\\' && isPunctuation(chars[index + 1]);
+            const paragraphBreak = MarkdownParser.isParagraphBreak(chars, index);
 
-            for (const ending of MarkdownParser.TEXT_ENDINGS) {
-                const stops = textStops[ending];
-
-                if (escaped) {
-                    stops[slot] = stops[slots[index + 2]];
-                } else if (newline || matches(index, ending)) {
-                    stops[slot] = index;
-                } else {
-                    stops[slot] = stops[slots[index + 1]];
-                }
+            if (char === '`') {
+                backticks = chars[index + 1] === '`' ? backticks + 1 : 1;
+            } else if (paragraphBreak) {
+                // Inline code can't span paragraphs
+                backtickStrings.clear();
             }
 
-            const end = findEnd(index);
+            let end = -1;
+
+            if (char === '`') {
+                // Inline code ends where the next string of as many backticks starts, and is read
+                // from the start of a string, or past a backtick that a backslash escapes
+                const closing = backtickStrings.get(backticks);
+
+                if (closing !== undefined && (chars[index - 1] !== '`' || chars[index - 2] === '\\')) {
+                    end = closing + backticks;
+                }
+
+                if (chars[index - 1] !== '`') {
+                    backtickStrings.set(backticks, index);
+                }
+            } else if (char === '[') {
+                const close = bracketStops[slots[index + 1]];
+
+                textEnd = chars[close] === ']' ? close : -1;
+                link = textEnd < 0 ? null : readLink(textEnd);
+
+                // The text of a link holds no other link, as the innermost is the link
+                if (link !== null && linkStarts[slots[index + 1]] > textEnd) {
+                    end = link.end;
+                    links.set(index, link);
+                }
+            } else if (char === '!' && chars[index + 1] === '[' && link !== null) {
+                end = link.end;
+                links.set(index, link);
+            } else if (char === '<') {
+                // An autolink is read as a whole, like inline code, and may be in the text of a link
+                end = MarkdownParser.findAutolinkEnd(chars, index);
+            }
 
             if (end >= 0) {
                 ends.set(index, end);
             }
 
-            for (const ending of MarkdownParser.NODE_ENDINGS) {
-                const stops = nodeStops[ending];
+            if (escaped) {
+                bracketStops[slot] = bracketStops[slots[index + 2]];
+                linkStarts[slot] = linkStarts[slots[index + 2]];
 
-                if (escaped) {
-                    stops[slot] = stops[slots[index + 2]];
-                } else if (newline || matches(index, ending)) {
-                    stops[slot] = index;
-                } else {
-                    // A node is read as a whole, so what ends it can't end what holds it
-                    stops[slot] = stops[slots[end < 0 ? index + 1 : end]];
-                }
+                continue;
+            }
+
+            // What a link's text holds is read as a whole, while brackets in pairs that are no link
+            // are read up to the closing one, as what comes next is text
+            const next = end < 0 && char === '[' && textEnd >= 0 ? textEnd + 1 : Math.max(end, index + 1);
+
+            bracketStops[slot] = char === ']' || paragraphBreak ? index : bracketStops[slots[next]];
+
+            if (char === '[' && end >= 0) {
+                linkStarts[slot] = index;
+            } else if (char === '!' && end >= 0) {
+                // The description of an image may hold links, while what it points to holds none
+                const inner = linkStarts[slots[index + 2]];
+
+                linkStarts[slot] = inner < textEnd ? inner : linkStarts[slots[end]];
+            } else {
+                linkStarts[slot] = linkStarts[slots[Math.max(end, index + 1)]];
             }
         }
 
-        return ends;
+        return {
+            ends: ends,
+            links: links,
+        };
     }
 
-    private static matchesAt(chars: string[], index: number, substring: string): boolean {
-        for (let offset = 0; offset < substring.length; offset++) {
-            if (chars[index + offset] !== substring[offset]) {
-                return false;
-            }
+    /**
+     * Returns the text of the given node, without its formatting, as an image is described by.
+     */
+    private static readText(node: MarkdownNode): string {
+        if (node.type === 'image') {
+            return node.alt;
         }
 
-        return true;
+        if (node.type === 'lineBreak') {
+            return '\n';
+        }
+
+        const children = 'children' in node ? [node.children].flat() : [];
+
+        return 'content' in node ? node.content : children.map(child => MarkdownParser.readText(child)).join('');
+    }
+
+    /**
+     * Tells whether the given position holds a line ending followed by a blank line, ending a paragraph.
+     *
+     * As lines are read without the spaces and tabs they start with, a blank line is empty.
+     */
+    private static isParagraphBreak(chars: string[], index: number): boolean {
+        return MarkdownParser.isLineEnding(chars[index])
+            && MarkdownParser.isLineEnding(chars[MarkdownParser.skipLineEnding(chars, index)]);
+    }
+
+    /**
+     * Returns where the line ending at the given position ends.
+     *
+     * A carriage return followed by a line feed is a single line ending.
+     */
+    private static skipLineEnding(chars: string[], index: number): number {
+        return index + (chars[index] === '\r' && chars[index + 1] === '\n' ? 2 : 1);
+    }
+
+    private static isLineEnding(char: string | undefined): boolean {
+        return char === '\n' || char === '\r';
+    }
+
+    /**
+     * Returns the link that the given source of an autolink makes, to the address it shows.
+     *
+     * The address is read as written, without escapes. An email address, which holds no colon, unlike
+     * a URI, links with the mailto scheme.
+     */
+    private static parseAutolink(source: string): MarkdownNode {
+        const address = source.slice(1, -1);
+
+        return {
+            type: 'link',
+            href: address.includes(':') ? address : `mailto:${address}`,
+            children: {
+                type: 'text',
+                content: address,
+                source: address,
+            },
+            source: source,
+        };
+    }
+
+    /**
+     * Returns where the autolink at the given position ends, or -1 where none starts there.
+     *
+     * An autolink is an absolute URI or an email address in angle brackets. A URI is a scheme of 2
+     * to 32 letters, digits, pluses, periods and hyphens, starting with a letter, followed by a colon
+     * and anything but spaces, control characters and angle brackets. The domain of an email address
+     * has labels of up to 63 letters, digits and hyphens, which start and end with a letter or digit.
+     */
+    private static findAutolinkEnd(chars: string[], start: number): number {
+        let end = start + 1;
+
+        if (MarkdownParser.isLetter(chars[end])) {
+            do {
+                end++;
+            } while (MarkdownParser.isAlphanumeric(chars[end]) || '+.-'.includes(chars[end]));
+        }
+
+        if (end - start > 2 && end - start < 34 && chars[end] === ':') {
+            do {
+                end++;
+            } while (chars[end] !== '>' && chars[end] !== '<' && !isBreak(chars[end]));
+
+            return chars[end] === '>' ? end + 1 : -1;
+        }
+
+        end = start + 1;
+
+        while (MarkdownParser.isAlphanumeric(chars[end]) || MarkdownParser.EMAIL_CHARS.includes(chars[end])) {
+            end++;
+        }
+
+        if (end === start + 1 || chars[end] !== '@') {
+            return -1;
+        }
+
+        do {
+            const label = ++end;
+
+            while (MarkdownParser.isAlphanumeric(chars[end]) || chars[end] === '-') {
+                end++;
+            }
+
+            if (end === label || end - label > 63 || chars[label] === '-' || chars[end - 1] === '-') {
+                return -1;
+            }
+        } while (chars[end] === '.');
+
+        return chars[end] === '>' ? end + 1 : -1;
+    }
+
+    private static isAlphanumeric(char: string | undefined): boolean {
+        return MarkdownParser.isLetter(char) || (char !== undefined && char >= '0' && char <= '9');
+    }
+
+    private static isLetter(char: string | undefined): boolean {
+        return char !== undefined && ((char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z'));
     }
 }
 
@@ -644,13 +1066,28 @@ type Line = {
     padding: number,
 
     /**
+     * The column the content starts at, which tells how far a tab in it reaches.
+     */
+    column: number,
+
+    /**
      * Where the text of the content starts, past the spaces and tabs it starts with.
      *
      * It is the length of the content when the line is blank.
      */
     text: number,
 
+    /**
+     * The line ending the line ends with, which is empty for the last line.
+     */
     newline: string,
+
+    /**
+     * Whether the line continues a paragraph without the markers or indentation of what holds it.
+     *
+     * Such a line is text of the paragraph, so it never underlines the paragraph as a heading.
+     */
+    lazy: boolean,
 };
 
 type ListMarker = {
@@ -714,7 +1151,23 @@ type Block =
  * This tells whether a line without the block's markers continues it.
  */
 type Flow = {
+    /**
+     * Whether a paragraph is open, which a line without the block's markers may continue.
+     */
     readonly paragraph: boolean,
+
+    /**
+     * The quotes and items that are open, from the outermost.
+     *
+     * Each quote is null and each item is its marker. A line continues those its markers or
+     * indentation reach, and continues the paragraph they hold lazily past them, so it can't
+     * underline it.
+     */
+    readonly containers: ReadonlyArray<ListMarker | null>,
+
+    /**
+     * The fence of the code block that the innermost of the containers holds open, or null for none.
+     */
     readonly fence: Fence | null,
 };
 
@@ -728,6 +1181,409 @@ type Container = {
     separated: boolean,
 };
 
+/**
+ * The inline content of a paragraph or of the text of a link, read part by part.
+ *
+ * Runs of delimiters of emphasis are read as text, and matched once the content is read, as the
+ * spec's procedure to process emphasis does, strikethrough included, as GitHub's spec adds it.
+ */
+class InlineSequence {
+    /**
+     * The Unicode punctuation and symbols, which tell how runs of delimiters of emphasis flank.
+     */
+    private static readonly PUNCTUATION = /[\p{P}\p{S}]/u;
+
+    /**
+     * The Unicode punctuation, which tells how tildes flank, as GitHub leaves symbols out.
+     */
+    private static readonly TILDE_PUNCTUATION = /\p{P}/u;
+
+    /**
+     * The characters of the text the content is read from.
+     */
+    private readonly chars: string[];
+
+    /**
+     * Returns the Markdown between the given positions, as the text was read from it.
+     */
+    private readonly getSource: (start: number, end: number) => string;
+
+    /**
+     * How deep the emphases may nest, which keeps any part of the text from nesting too deep.
+     */
+    private readonly room: number;
+
+    /**
+     * The parts of the content, by the order they are read.
+     */
+    private readonly parts: Part[] = [];
+
+    /**
+     * The runs that may open or close an emphasis, by the order they are read.
+     */
+    private readonly runs: Run[] = [];
+
+    /**
+     * The last run that may still match, or -1 for none.
+     */
+    private top = -1;
+
+    public constructor(chars: string[], getSource: (start: number, end: number) => string, room: number) {
+        this.chars = chars;
+        this.getSource = getSource;
+        this.room = room;
+    }
+
+    /**
+     * Adds a node that the given positions hold.
+     */
+    public push(node: MarkdownNode, start: number, end: number): void {
+        this.append(node, start, end, InlineSequence.measure(node));
+    }
+
+    /**
+     * Adds the given text, if any, read from the given positions.
+     */
+    public pushText(content: string, start: number, end: number): void {
+        if (content !== '') {
+            this.append(InlineSequence.createText(content, this.getSource(start, end)), start, end, 0);
+        }
+    }
+
+    /**
+     * Adds the run of the given delimiter that the given positions hold.
+     *
+     * It is text, but for a run that may open or close an emphasis, as the characters around it
+     * tell, which is noted to be matched. A run of more than two tildes is no strikethrough.
+     *
+     * As GitHub reads strikethrough, the other delimiters look past the tildes around them, while
+     * tildes see what touches them.
+     */
+    public pushRun(char: string, start: number, end: number): void {
+        const before = char === '~' ? this.chars[start - 1] : this.findNeighbor(start - 1, -1);
+        const after = char === '~' ? this.chars[end] : this.findNeighbor(end, 1);
+        const left = InlineSequence.flanks(before, after, char);
+        const right = InlineSequence.flanks(after, before, char);
+
+        // An underscore opens and closes only at the edges of words
+        const opens = left && (char !== '_' || !right || InlineSequence.isPunctuation(before, char));
+        const closes = right && (char !== '_' || !left || InlineSequence.isPunctuation(after, char));
+        const text = InlineSequence.createText(char.repeat(end - start), this.getSource(start, end));
+        const part = this.append(text, start, end, 0);
+
+        if ((opens || closes) && (char !== '~' || end - start < 3)) {
+            this.runs.push({
+                part: part,
+                char: char,
+                size: end - start,
+                length: end - start,
+                opens: opens,
+                closes: closes,
+                previous: this.top,
+                next: -1,
+            });
+
+            if (this.top >= 0) {
+                this.runs[this.top].next = this.runs.length - 1;
+            }
+
+            this.top = this.runs.length - 1;
+        }
+    }
+
+    /**
+     * Returns the nodes read, with their emphases.
+     *
+     * Each run that may close an emphasis, from the first, is matched with the closest before it
+     * that may open it, and what is between them becomes the emphasis. Runs between them are then
+     * text, and so are those left.
+     */
+    public close(): MarkdownNode[] {
+        // The lowest run each kind of closer may match, below which none matched before
+        const floors = new Map<string, number>();
+
+        let index = this.runs.length > 0 ? 0 : -1;
+
+        while (index >= 0) {
+            const closer = this.runs[index];
+            const kind = `${closer.char}${closer.opens}${closer.size % 3}`;
+            const floor = floors.get(kind) ?? -1;
+
+            let opener = closer.closes ? closer.previous : -1;
+
+            while (opener > floor && !this.isPair(opener, index)) {
+                opener = this.runs[opener].previous;
+            }
+
+            if (!closer.closes) {
+                index = closer.next;
+            } else if (opener > floor && closer.char === '~' && this.runs[opener].length !== closer.length) {
+                // Tildes match the closest tildes that may open, which make no strikethrough unless
+                // as many, but are left as text, along with the runs between them
+                this.runs[opener].next = index;
+                closer.previous = opener;
+
+                this.remove(index);
+                this.remove(opener);
+
+                index = closer.next;
+            } else if (opener <= floor || !this.wrap(opener, index)) {
+                floors.set(kind, closer.previous);
+
+                if (!closer.opens) {
+                    this.remove(index);
+                }
+
+                index = closer.next;
+            } else if (closer.length === 0) {
+                this.remove(index);
+
+                index = closer.next;
+            }
+        }
+
+        return this.collect(this.parts.length > 0 ? 0 : -1, -1);
+    }
+
+    /**
+     * Makes an emphasis of what is between the given runs, which use their delimiters.
+     *
+     * Returns whether it does, which it doesn't where the emphasis would nest too deep.
+     */
+    private wrap(opener: number, closer: number): boolean {
+        const first = this.runs[opener];
+        const last = this.runs[closer];
+        const before = this.parts[first.part];
+        const after = this.parts[last.part];
+
+        let height = 0;
+
+        for (let part = before.next; part !== last.part; part = this.parts[part].next) {
+            height = Math.max(height, this.parts[part].height);
+        }
+
+        if (height >= this.room) {
+            return false;
+        }
+
+        // Two delimiters make a bold, where both runs have them, and one an italic, while a
+        // strikethrough takes the whole runs, which are as long
+        const used = last.char === '~' ? last.length : Math.min(2, first.length, last.length);
+        const start = before.end - used;
+        const end = after.start + used;
+        const children = this.collect(before.next, last.part);
+        const content: MarkdownNode = children.length === 1
+            ? children[0]
+            : {
+                type: 'fragment',
+                children: children,
+                source: this.getSource(before.end, after.start),
+            };
+
+        this.parts.push({
+            node: InlineSequence.createEmphasis(last.char, used, content, this.getSource(start, end)),
+            start: start,
+            end: end,
+            height: height + 1,
+            next: last.part,
+        });
+
+        before.next = this.parts.length - 1;
+
+        // The runs between them are left as text, and so are the delimiters not used
+        first.next = closer;
+        last.previous = opener;
+        first.length -= used;
+        last.length -= used;
+        before.end = start;
+        after.start = end;
+        before.node = InlineSequence.createText(last.char.repeat(first.length), this.getSource(before.start, start));
+        after.node = InlineSequence.createText(last.char.repeat(last.length), this.getSource(end, after.end));
+
+        if (first.length === 0) {
+            this.remove(opener);
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns the nodes from the given part to the other, which isn't included, joining texts.
+     */
+    private collect(first: number, last: number): MarkdownNode[] {
+        const nodes: MarkdownNode[] = [];
+
+        let textStart = 0;
+
+        for (let index = first; index >= 0 && index !== last; index = this.parts[index].next) {
+            const {node, start, end} = this.parts[index];
+            const previous = nodes[nodes.length - 1];
+
+            if (node.type !== 'text') {
+                nodes.push(node);
+            } else if (previous?.type === 'text') {
+                nodes[nodes.length - 1] = InlineSequence.createText(
+                    previous.content + node.content,
+                    this.getSource(textStart, end),
+                );
+            } else if (node.content !== '') {
+                // The delimiters of a run all used leave no text
+                textStart = start;
+                nodes.push(node);
+            }
+        }
+
+        return nodes;
+    }
+
+    /**
+     * Tells whether the given runs may make an emphasis, the first opening and the other closing.
+     *
+     * By the rule of three, a run that may both open and close matches one whose size, added to
+     * its own, isn't a multiple of three, unless both are.
+     */
+    private isPair(opener: number, closer: number): boolean {
+        const first = this.runs[opener];
+        const second = this.runs[closer];
+
+        if (first.char !== second.char || !first.opens) {
+            return false;
+        }
+
+        return !(first.closes || second.opens)
+            || (first.size + second.size) % 3 !== 0
+            || (first.size % 3 === 0 && second.size % 3 === 0);
+    }
+
+    /**
+     * Returns the character from the given position on, in the given direction, past any tilde.
+     */
+    private findNeighbor(position: number, step: number): string | undefined {
+        let index = position;
+
+        while (this.chars[index] === '~') {
+            index += step;
+        }
+
+        return this.chars[index];
+    }
+
+    private append(node: MarkdownNode, start: number, end: number, height: number): number {
+        const part = this.parts.length;
+
+        if (part > 0) {
+            this.parts[part - 1].next = part;
+        }
+
+        this.parts.push({
+            node: node,
+            start: start,
+            end: end,
+            height: height,
+            next: -1,
+        });
+
+        return part;
+    }
+
+    /**
+     * Takes the given run out of those that may still match, leaving its text.
+     */
+    private remove(index: number): void {
+        const {previous, next} = this.runs[index];
+
+        if (previous >= 0) {
+            this.runs[previous].next = next;
+        }
+
+        if (next >= 0) {
+            this.runs[next].previous = previous;
+        } else {
+            this.top = previous;
+        }
+    }
+
+    private static createText(content: string, source: string): MarkdownNode {
+        return {
+            type: 'text',
+            content: content,
+            source: source,
+        };
+    }
+
+    /**
+     * Returns the emphasis the given delimiters make.
+     *
+     * Tildes make a strikethrough, and the others a bold for two delimiters, or an italic for one.
+     */
+    private static createEmphasis(char: string, used: number, content: MarkdownNode, source: string): MarkdownNode {
+        if (char === '~') {
+            return {
+                type: 'strike',
+                children: content,
+                source: source,
+            };
+        }
+
+        return {
+            type: used === 2 ? 'bold' : 'italic',
+            children: content,
+            source: source,
+        };
+    }
+
+    /**
+     * Returns how deep the nodes of the given node nest, counting it, but not text.
+     */
+    private static measure(node: MarkdownNode): number {
+        if (node.type === 'text') {
+            return 0;
+        }
+
+        const children = 'children' in node ? [node.children].flat() : [];
+        const height = children.reduce((deepest, child) => Math.max(deepest, InlineSequence.measure(child)), 0);
+
+        return node.type === 'fragment' ? height : height + 1;
+    }
+
+    /**
+     * Tells whether a run of the given delimiter between the given characters flanks what follows it.
+     *
+     * As the spec reads it, the run isn't followed by whitespace, nor by punctuation unless it
+     * follows whitespace or punctuation. A run flanks what comes before it when, swapping them, it
+     * flanks what comes after it.
+     */
+    private static flanks(before: string | undefined, after: string | undefined, delimiter: string): boolean {
+        return !InlineSequence.isBlank(after)
+            && (
+                !InlineSequence.isPunctuation(after, delimiter)
+                || InlineSequence.isBlank(before)
+                || InlineSequence.isPunctuation(before, delimiter)
+            );
+    }
+
+    /**
+     * Tells whether the given character is punctuation, as runs of the given delimiter are read.
+     *
+     * Past ASCII, the spec counts Unicode punctuation and symbols, while GitHub counts only
+     * punctuation for tildes.
+     */
+    private static isPunctuation(char: string | undefined, delimiter: string): boolean {
+        if (char === undefined || char < '\x80') {
+            return isPunctuation(char);
+        }
+
+        return (delimiter === '~' ? InlineSequence.TILDE_PUNCTUATION : InlineSequence.PUNCTUATION).test(char);
+    }
+
+    /**
+     * Tells whether the given character is whitespace, or none, like past either end of the text.
+     */
+    private static isBlank(char: string | undefined): boolean {
+        return char === undefined || char === ' ' || char.trim() === '';
+    }
+}
+
 class BlockParser {
     private static readonly TAB_SIZE = 4;
 
@@ -740,6 +1596,7 @@ class BlockParser {
      */
     private static readonly START: Flow = {
         paragraph: false,
+        containers: [],
         fence: null,
     };
 
@@ -923,7 +1780,10 @@ class BlockParser {
                 return this.parseList(block.marker, interrupting);
 
             default:
-                return null;
+                // Text indented as code is code, unless it continues a paragraph
+                return interrupting || !BlockParser.isIndented(this.current, BlockParser.TAB_SIZE)
+                    ? null
+                    : this.parseIndentedCode();
         }
     }
 
@@ -931,7 +1791,7 @@ class BlockParser {
      * Parses the paragraph ending the text as a heading, if the current line underlines it.
      */
     private parseUnderlinedHeading(text: Line[]): MarkdownNode<'heading'> | null {
-        const level = BlockParser.readUnderline(this.current.content);
+        const level = BlockParser.readUnderline(this.current);
 
         if (level === null) {
             return null;
@@ -969,7 +1829,7 @@ class BlockParser {
                 break;
             }
 
-            const line = block.type === 'quote' ? block.content : this.current;
+            const line = block.type === 'quote' ? block.content : {...this.current, lazy: true};
 
             lines.push(line);
 
@@ -1012,10 +1872,43 @@ class BlockParser {
         };
     }
 
+    /**
+     * Parses the code that the lines indented as code from the current one hold.
+     *
+     * Blank lines between them are part of the code, while those after them are not.
+     */
+    private parseIndentedCode(): MarkdownNode<'codeBlock'> {
+        const start = this.index;
+
+        let end = start;
+
+        for (let index = start; index < this.lines.length; index++) {
+            const line = this.lines[index];
+
+            if (!BlockParser.isBlankLine(line)) {
+                if (!BlockParser.isIndented(line, BlockParser.TAB_SIZE)) {
+                    break;
+                }
+
+                end = index + 1;
+            }
+        }
+
+        this.seek(end);
+
+        return {
+            type: 'codeBlock',
+            content: BlockParser.join(
+                this.lines
+                    .slice(start, end)
+                    .map(line => BlockParser.dedent(line, BlockParser.TAB_SIZE)),
+            ),
+            source: this.getSourceSince(start),
+        };
+    }
+
     private parseList(first: ListMarker, interrupting: boolean): MarkdownNode | null {
-        // A list only interrupts a paragraph where it can't be read as text, so neither when its
-        // item is empty nor when it counts from another number than 1
-        if (interrupting && (first.content.content === '' || (first.start ?? 1) !== 1)) {
+        if (interrupting && !BlockParser.interrupts(first)) {
             return null;
         }
 
@@ -1097,12 +1990,15 @@ class BlockParser {
                 const next = this.findNextContent();
 
                 // Blank lines belong to the item when what follows is indented into it, like
-                // another paragraph of the item
-                if (next === null || !BlockParser.isIndented(this.lines[next], marker.offset)) {
+                // another paragraph of the item, or when they are code of a fence the item holds,
+                // which they can't reach through a quote, as a blank line ends it
+                const indented = next !== null && BlockParser.isIndented(this.lines[next], marker.offset);
+
+                if (!indented && BlockParser.follow(flow, line).fence === null) {
                     return;
                 }
 
-                for (; this.index < next; this.advance()) {
+                for (const end = next ?? this.lines.length; this.index < end; this.advance()) {
                     const blank = BlockParser.cut(this.current, this.current.content.length);
 
                     lines.push(blank);
@@ -1122,9 +2018,11 @@ class BlockParser {
                 return;
             }
 
-            lines.push(content ?? line);
+            const itemLine = content ?? {...line, lazy: true};
 
-            flow = BlockParser.follow(flow, content ?? line);
+            lines.push(itemLine);
+
+            flow = BlockParser.follow(flow, itemLine);
 
             this.advance();
         }
@@ -1194,7 +2092,7 @@ class BlockParser {
 
         positions.length -= text.length - end;
 
-        return MarkdownParser.parse(text.slice(0, end), {markdown: this.markdown, positions: positions});
+        return MarkdownParser.parseInline([...text.slice(0, end)], {markdown: this.markdown, positions: positions});
     }
 
     /**
@@ -1219,9 +2117,14 @@ class BlockParser {
             return {type: 'blank'};
         }
 
+        // A lazy line is text of the paragraph it continues, whatever it holds
+        if (line.lazy) {
+            return {type: 'text'};
+        }
+
         const {content} = line;
 
-        const index = BlockParser.skipIndentation(content);
+        const index = BlockParser.skipIndentation(line);
         const char = content[index];
 
         // The run of the character tells the level of a heading and the delimiter of a fence
@@ -1232,7 +2135,7 @@ class BlockParser {
                 // The space after the marker is part of it, even when it is part of a tab
                 return {
                     type: 'quote',
-                    content: BlockParser.dedent(BlockParser.cut(line, index + 1), 1, index + 1),
+                    content: BlockParser.dedent(BlockParser.cut(line, index + 1), 1),
                 };
 
             case '#':
@@ -1257,7 +2160,7 @@ class BlockParser {
                     type: 'fence',
                     fence: {
                         delimiter: content.slice(index, end),
-                        indent: index,
+                        indent: BlockParser.getColumn(line, index) - line.column,
                         info: content.slice(end),
                     },
                 };
@@ -1301,7 +2204,9 @@ class BlockParser {
             return null;
         }
 
-        let column = end;
+        const start = BlockParser.getColumn(line, end);
+
+        let column = start;
 
         for (const space of content.slice(end, BlockParser.skip(content, BlockParser.SPACE, end))) {
             column = BlockParser.advanceColumn(column, space);
@@ -1311,15 +2216,15 @@ class BlockParser {
 
         // The content starts a column past the marker when empty, or when set as far apart as code
         // would be, which keeps the columns past that one as spaces
-        const gap = empty || column - end > BlockParser.TAB_SIZE ? 1 : column - end;
+        const gap = empty || column - start > BlockParser.TAB_SIZE ? 1 : column - start;
 
         return {
             delimiter: content[end - 1],
             start: end - index > 1 ? Number.parseInt(content.slice(index, end - 1), 10) : null,
-            offset: end + gap,
+            offset: start - line.column + gap,
             content: empty
                 ? BlockParser.cut(line, content.length)
-                : BlockParser.dedent(BlockParser.cut(line, end), gap, end),
+                : BlockParser.dedent(BlockParser.cut(line, end), gap),
         };
     }
 
@@ -1350,11 +2255,12 @@ class BlockParser {
     /**
      * Returns the level of the heading the line underlines, or null when it is not an underline.
      */
-    private static readUnderline(content: string): number | null {
-        const index = BlockParser.skipIndentation(content);
+    private static readUnderline(line: Line): number | null {
+        const {content} = line;
+        const index = BlockParser.skipIndentation(line);
         const char = content[index];
 
-        if (char !== '=' && char !== '-') {
+        if (line.lazy || (char !== '=' && char !== '-')) {
             return null;
         }
 
@@ -1390,43 +2296,88 @@ class BlockParser {
 
     /**
      * Returns how the lines of a block end once the given line is added to them.
+     *
+     * The line is read through the quotes and items holding the open paragraph that its markers or
+     * indentation reach, and what it holds past them, at any depth.
      */
     private static follow(flow: Flow, line: Line): Flow {
-        if (flow.fence !== null) {
-            return BlockParser.closes(line, flow.fence) ? BlockParser.START : flow;
+        let content = line;
+        let reached = 0;
+
+        // The line goes into the open quotes and items that its markers or indentation reach, as a
+        // blank line stays in an item
+        for (const container of flow.containers) {
+            if (container === null) {
+                const quote = BlockParser.classify(content);
+
+                if (quote.type !== 'quote') {
+                    break;
+                }
+
+                content = quote.content;
+            } else if (BlockParser.isBlankLine(content) || BlockParser.isIndented(content, container.offset)) {
+                content = BlockParser.dedent(content, container.offset);
+            } else {
+                break;
+            }
+
+            reached++;
         }
 
-        const block = BlockParser.classify(line);
+        const containers = flow.containers.slice(0, reached);
 
-        switch (block.type) {
-            case 'text':
-                return {
-                    // An underlined paragraph becomes a heading, which ends it
-                    paragraph: !flow.paragraph || BlockParser.readUnderline(line.content) === null,
-                    fence: null,
-                };
-
-            case 'fence':
-                return {
+        // The code of a fence runs up to the fence that closes it, or up to the end of what holds it
+        if (flow.fence !== null && reached === flow.containers.length) {
+            return BlockParser.closes(content, flow.fence)
+                ? {
                     paragraph: false,
-                    fence: block.fence,
-                };
-
-            case 'quote':
-                return {
-                    paragraph: !BlockParser.isBlankLine(block.content),
+                    containers: containers,
                     fence: null,
-                };
-
-            case 'item':
-                return {
-                    paragraph: block.marker.content.content !== '',
-                    fence: null,
-                };
-
-            default:
-                return BlockParser.START;
+                }
+                : flow;
         }
+
+        let block = BlockParser.classify(content);
+
+        // A list that can't interrupt the paragraph the line reaches is text of it
+        const open = flow.paragraph && reached === flow.containers.length;
+
+        if (open && block.type === 'item' && !BlockParser.interrupts(block.marker)) {
+            block = {type: 'text'};
+        }
+
+        while (block.type === 'quote' || block.type === 'item') {
+            containers.push(block.type === 'quote' ? null : block.marker);
+            content = block.type === 'quote' ? block.content : block.marker.content;
+            block = BlockParser.classify(content);
+        }
+
+        // A line of text that starts no quote or item continues the open paragraph, lazily where it
+        // doesn't reach all the quotes and items that hold the paragraph, which it keeps open
+        const continued = flow.paragraph && block.type === 'text' && containers.length === reached;
+        const lazy = continued && reached < flow.containers.length;
+
+        return {
+            // An underlined paragraph becomes a heading, which ends it, and text indented as code
+            // starts no paragraph
+            paragraph: block.type === 'text' && (
+                continued
+                    ? lazy || BlockParser.readUnderline(content) === null
+                    : !BlockParser.isIndented(content, BlockParser.TAB_SIZE)
+            ),
+            containers: lazy ? flow.containers : containers,
+            fence: block.type === 'fence' ? block.fence : null,
+        };
+    }
+
+    /**
+     * Tells whether a list starting with the given item may interrupt a paragraph.
+     *
+     * It may only where it can't be read as text, so neither when the item is empty nor when it
+     * counts from another number than 1.
+     */
+    private static interrupts(marker: ListMarker): boolean {
+        return marker.content.content !== '' && (marker.start ?? 1) === 1;
     }
 
     private static isBlankLine(line: Line): boolean {
@@ -1440,12 +2391,14 @@ class BlockParser {
     /**
      * Returns the index past the indentation a block may start with.
      *
-     * The indentation is up to 3 spaces, as more would make the line code.
+     * The indentation is up to 3 columns, as more would make the line code.
      */
-    private static skipIndentation(content: string): number {
+    private static skipIndentation(line: Line): number {
+        const {content} = line;
+
         let index = 0;
 
-        while (index < 3 && content[index] === ' ') {
+        while (BlockParser.SPACE.includes(content[index]) && BlockParser.getColumn(line, index + 1) - line.column < 4) {
             index++;
         }
 
@@ -1488,6 +2441,19 @@ class BlockParser {
     }
 
     /**
+     * Returns the column of the content of the line at the given index.
+     */
+    private static getColumn(line: Line, index: number): number {
+        let {column} = line;
+
+        for (const char of line.content.slice(0, index)) {
+            column = BlockParser.advanceColumn(column, char);
+        }
+
+        return column;
+    }
+
+    /**
      * Returns the column past the given character, with tabs reaching the next tab stop.
      */
     private static advanceColumn(column: number, char: string): number {
@@ -1498,31 +2464,31 @@ class BlockParser {
      * Tells whether the line is indented by the given columns or more, reading no further.
      */
     private static isIndented(line: Line, columns: number): boolean {
-        let column = 0;
+        let {column} = line;
 
-        for (let index = 0; index < line.text && column < columns; index++) {
+        for (let index = 0; index < line.text && column - line.column < columns; index++) {
             column = BlockParser.advanceColumn(column, line.content[index]);
         }
 
-        return column >= columns;
+        return column - line.column >= columns;
     }
 
     /**
-     * Removes up to the given columns of indentation from a line starting at the given column.
+     * Removes up to the given columns of indentation from a line.
      *
      * The columns of a tab past them are kept as spaces.
      */
-    private static dedent(line: Line, width: number, start = 0): Line {
+    private static dedent(line: Line, width: number): Line {
         const {content} = line;
 
-        let column = start;
+        let {column} = line;
         let index = 0;
 
-        while (index < content.length && column - start < width && BlockParser.SPACE.includes(content[index])) {
+        while (index < content.length && column - line.column < width && BlockParser.SPACE.includes(content[index])) {
             const next = BlockParser.advanceColumn(column, content[index]);
 
-            if (next - start > width) {
-                return BlockParser.cut(line, index + 1, next - start - width);
+            if (next - line.column > width) {
+                return BlockParser.cut(line, index + 1, next - line.column - width);
             }
 
             column = next;
@@ -1543,9 +2509,11 @@ class BlockParser {
             content: content,
             start: line.start + Math.max(index - line.padding, 0),
             padding: padding + Math.max(line.padding - index, 0),
+            column: BlockParser.getColumn(line, index) - padding,
             // The text is found again only when the cut goes into it, as past markers
             text: index <= line.text ? padding + line.text - index : BlockParser.skip(content, BlockParser.SPACE),
             newline: line.newline,
+            lazy: line.lazy,
         };
     }
 
@@ -1570,12 +2538,16 @@ class BlockParser {
                 content: content,
                 start: start,
                 padding: 0,
+                column: 0,
                 text: BlockParser.skip(content, BlockParser.SPACE),
                 newline: newline,
+                lazy: false,
             });
 
             start = end + newline.length;
-        } while (newline !== '');
+
+            // A line ending ends a line, so none follows the last one
+        } while (newline !== '' && start < input.length);
 
         return lines;
     }
