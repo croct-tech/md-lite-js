@@ -1990,10 +1990,11 @@ class BlockParser {
                 const next = this.findNextContent();
 
                 // Blank lines belong to the item when what follows is indented into it, like
-                // another paragraph of the item, or when they are code of a fence the item holds
+                // another paragraph of the item, or when they are code of a fence the item holds,
+                // which they can't reach through a quote, as a blank line ends it
                 const indented = next !== null && BlockParser.isIndented(this.lines[next], marker.offset);
 
-                if (flow.fence === null && !indented) {
+                if (!indented && BlockParser.follow(flow, line).fence === null) {
                     return;
                 }
 

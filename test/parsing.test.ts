@@ -6765,6 +6765,49 @@ describe('A Markdown parser function', () => {
                 ],
             },
         },
+        'unclosed fence in a quote in a list item before a blank line and an item': {
+            input: '- > ~~~\n\n- b',
+            output: {
+                type: 'unorderedList',
+                source: '- > ~~~\n\n- b',
+                items: [
+                    {
+                        type: 'listItem',
+                        source: '- > ~~~',
+                        children: [
+                            {
+                                type: 'quote',
+                                source: '> ~~~',
+                                children: [
+                                    {
+                                        type: 'codeBlock',
+                                        source: '~~~',
+                                        content: '',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        type: 'listItem',
+                        source: '- b',
+                        children: [
+                            {
+                                type: 'paragraph',
+                                source: 'b',
+                                children: [
+                                    {
+                                        type: 'text',
+                                        source: 'b',
+                                        content: 'b',
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
         'quote after a tab in nested quotes': {
             input: '>>>> \t>',
             output: {
